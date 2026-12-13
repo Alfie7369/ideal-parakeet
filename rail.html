@@ -229,9 +229,17 @@
 
     function formatTime(timeStr) {
       if (!timeStr) return '--:--';
-      // Handles "19:16:00" or "2026-12-13 19:15:00"
       const match = timeStr.match(/(\d{2}:\d{2})/);
       return match ? match[1] : timeStr;
+    }
+
+    function addMinutesToTime(hhmm, mins) {
+      const [h, m] = hhmm.split(':').map(Number);
+      if (isNaN(h) || isNaN(m)) return hhmm;
+      const total = (h * 60 + m + mins + 1440) % 1440;
+      const newH = String(Math.floor(total / 60)).padStart(2, '0');
+      const newM = String(total % 60).padStart(2, '0');
+      return `${newH}:${newM}`;
     }
 
     async function fetchTrains(stationCode, boardId) {
@@ -243,8 +251,15 @@
         }
         const data = await response.json();
         
-        if (!data.services || data.services.length === 0) {
-          board.innerHTML = '<div class="loading">No services currently running or invalid station code.</div>';
+        // Secondary frontend guard against non-passenger / empty stock moves
+        const services = (data.services || []).filter(train =>
+          train.toc_type === 'PASSENGER' &&
+          !train.is_pass &&
+          !/^5/.test(train.headcode || '')
+        );
+
+        if (services.length === 0) {
+          board.innerHTML = '<div class="loading">No passenger services currently running or invalid station code.</div>';
           return;
         }
 
@@ -254,7 +269,7 @@
           document.getElementById('custom-title').textContent = toTitleCase(data.station);
         }
 
-        data.services.forEach(train => {
+        services.forEach(train => {
           const row = document.createElement('div');
           row.className = 'train-row';
           
@@ -264,20 +279,22 @@
           const operator = train.toc_name || '';
           const isCancelled = train.status === 'cancelled';
 
-          // Build informative sub-line from RailFeed's origin, headcode, and rolling stock fields
-          const details = [];
-          if (train.origin && train.origin_crs !== stationCode) {
-            details.push(`From: ${toTitleCase(train.origin)}`);
+          // Calling points list (falls back cleanly if RailFeed doesn't provide stops for a service)
+          let subText = '';
+          if (Array.isArray(train.calling_points) && train.calling_points.length > 0) {
+            const formattedStops = train.calling_points.map(toTitleCase);
+            subText = `Calling at: ${formattedStops.join(', ')}`;
+          } else {
+            const fallback = [];
+            if (train.origin && train.origin_crs !== stationCode) {
+              fallback.push(`From: ${toTitleCase(train.origin)}`);
+            }
+            if (train.headcode) fallback.push(train.headcode);
+            if (train.traction_class_name) fallback.push(train.traction_class_name);
+            subText = fallback.length > 0 ? fallback.join(' • ') : `Direct to ${destination}`;
           }
-          if (train.headcode) {
-            details.push(train.headcode);
-          }
-          if (train.traction_class_name) {
-            details.push(train.traction_class_name);
-          }
-          let subText = details.length > 0 ? details.join(' • ') : 'Originating service';
 
-          // Determine status & expected departure
+          // Always format delays as "Exp HH:MM" instead of "+x mins"
           let statusClass = 'status-ontime';
           let statusText = 'On time';
 
@@ -293,8 +310,9 @@
               statusText = `Exp ${expTime}`;
             }
           } else if (typeof train.delay_mins === 'number' && train.delay_mins > 0) {
+            const expTime = addMinutesToTime(std, train.delay_mins);
             statusClass = 'status-delayed';
-            statusText = `+${train.delay_mins} min${train.delay_mins === 1 ? '' : 's'}`;
+            statusText = `Exp ${expTime}`;
           }
 
           const mainInfo = `
@@ -351,6 +369,5 @@
     updateAllBoards();
     setInterval(updateAllBoards, 60000);
   </script>
-
 </body>
 </html>
