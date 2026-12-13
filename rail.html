@@ -219,8 +219,20 @@
     </div>
   </div>
 
-<script>
+  <script>
     let activeCustomCrs = null;
+
+    function toTitleCase(str) {
+      if (!str) return '';
+      return str.toLowerCase().replace(/\b\w/g, char => char.toUpperCase());
+    }
+
+    function formatTime(timeStr) {
+      if (!timeStr) return '--:--';
+      // Handles "19:16:00" or "2026-12-13 19:15:00"
+      const match = timeStr.match(/(\d{2}:\d{2})/);
+      return match ? match[1] : timeStr;
+    }
 
     async function fetchTrains(stationCode, boardId) {
       const board = document.getElementById(boardId);
@@ -231,47 +243,58 @@
         }
         const data = await response.json();
         
-        // If the station exists but has no trains, or the code was slightly invalid and returned no services
-        if (!data.trainServices || data.trainServices.length === 0) {
+        if (!data.services || data.services.length === 0) {
           board.innerHTML = '<div class="loading">No services currently running or invalid station code.</div>';
           return;
         }
 
         board.innerHTML = ''; 
 
-        // Update the dynamic title if this is the custom board
-        if (boardId === 'board-CUSTOM' && data.locationName) {
-          document.getElementById('custom-title').textContent = data.locationName;
+        if (boardId === 'board-CUSTOM' && data.station) {
+          document.getElementById('custom-title').textContent = toTitleCase(data.station);
         }
 
-        data.trainServices.forEach(train => {
+        data.services.forEach(train => {
           const row = document.createElement('div');
           row.className = 'train-row';
           
-          const destination = train.destination[0].locationName;
-          const std = train.std; 
-          const etd = train.etd; 
-          const platform = train.platform || '-';
-          const operator = train.operator;
-          const isCancelled = train.isCancelled;
+          const destination = toTitleCase(train.destination);
+          const std = formatTime(train.public_departure || train.scheduled_departure);
+          const platform = train.live_platform || train.platform || '-';
+          const operator = train.toc_name || '';
+          const isCancelled = train.status === 'cancelled';
 
-          let callingText = '';
-          if (train.subsequentCallingPoints && train.subsequentCallingPoints.length > 0) {
-            const pointsArray = train.subsequentCallingPoints[0].callingPoint.map(cp => cp.locationName);
-            callingText = `Calling at: ${pointsArray.join(', ')}`;
-          } else {
-            callingText = 'This train is at its destination.';
+          // Build informative sub-line from RailFeed's origin, headcode, and rolling stock fields
+          const details = [];
+          if (train.origin && train.origin_crs !== stationCode) {
+            details.push(`From: ${toTitleCase(train.origin)}`);
           }
+          if (train.headcode) {
+            details.push(train.headcode);
+          }
+          if (train.traction_class_name) {
+            details.push(train.traction_class_name);
+          }
+          let subText = details.length > 0 ? details.join(' • ') : 'Originating service';
 
-          let statusClass = 'status-delayed';
-          let statusText = etd;
-          
+          // Determine status & expected departure
+          let statusClass = 'status-ontime';
+          let statusText = 'On time';
+
           if (isCancelled) {
             statusClass = 'status-cancelled';
             statusText = 'Cancelled';
-            callingText = train.cancelReason || 'Service cancelled.';
-          } else if (etd === 'On time') {
-            statusClass = 'status-ontime';
+            const reason = (train.darwin_cancel && train.darwin_cancel.reason) || train.cancel_reason;
+            subText = reason ? reason : 'Service cancelled.';
+          } else if (train.projected_departure) {
+            const expTime = formatTime(train.projected_departure);
+            if (expTime !== std) {
+              statusClass = 'status-delayed';
+              statusText = `Exp ${expTime}`;
+            }
+          } else if (typeof train.delay_mins === 'number' && train.delay_mins > 0) {
+            statusClass = 'status-delayed';
+            statusText = `+${train.delay_mins} min${train.delay_mins === 1 ? '' : 's'}`;
           }
 
           const mainInfo = `
@@ -287,7 +310,7 @@
 
           const subInfo = `
             <div class="sub-info">
-              <div class="calling-at">${callingText}</div>
+              <div class="calling-at">${subText}</div>
               <div class="operator">${operator}</div>
             </div>
           `;
@@ -311,7 +334,6 @@
       }
     }
 
-    // Allow pressing "Enter" inside the text box to trigger the search
     document.getElementById('crs-input').addEventListener('keypress', function (e) {
       if (e.key === 'Enter') {
         searchCustomStation();
