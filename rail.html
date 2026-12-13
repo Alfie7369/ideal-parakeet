@@ -251,11 +251,11 @@
         }
         const data = await response.json();
         
-        // Secondary frontend guard against non-passenger / empty stock moves
+        // Passenger trains only (1x/2x/9x headcodes, excluding 5x empty stock & passes)
         const services = (data.services || []).filter(train =>
           train.toc_type === 'PASSENGER' &&
           !train.is_pass &&
-          !/^5/.test(train.headcode || '')
+          /^[129]/.test(train.headcode || '')
         );
 
         if (services.length === 0) {
@@ -279,19 +279,13 @@
           const operator = train.toc_name || '';
           const isCancelled = train.status === 'cancelled';
 
-          // Calling points list (falls back cleanly if RailFeed doesn't provide stops for a service)
+          // Calling points list
           let subText = '';
           if (Array.isArray(train.calling_points) && train.calling_points.length > 0) {
             const formattedStops = train.calling_points.map(toTitleCase);
             subText = `Calling at: ${formattedStops.join(', ')}`;
           } else {
-            const fallback = [];
-            if (train.origin && train.origin_crs !== stationCode) {
-              fallback.push(`From: ${toTitleCase(train.origin)}`);
-            }
-            if (train.headcode) fallback.push(train.headcode);
-            if (train.traction_class_name) fallback.push(train.traction_class_name);
-            subText = fallback.length > 0 ? fallback.join(' • ') : `Direct to ${destination}`;
+            subText = `Direct to ${destination}`;
           }
 
           // Always format delays as "Exp HH:MM" instead of "+x mins"
