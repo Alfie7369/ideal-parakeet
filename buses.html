@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <title>Buses & Trams | Hawkes House</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card-bg: #1e293b;
+      --accent: #38bdf8;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --border: #334155;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --tram: #a855f7;
+    }
+    body {
+      font-family: ui-sans-serif, system-ui, sans-serif;
+      background-color: var(--bg);
+      color: var(--text-main);
+      margin: 0;
+      padding: 2rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      box-sizing: border-box;
+    }
+    .container { max-width: 1400px; width: 100%; }
+    a.back-link {
+      color: var(--text-muted);
+      text-decoration: none;
+      display: inline-block;
+      margin-bottom: 1.5rem;
+      font-size: 0.95rem;
+      transition: color 0.2s;
+    }
+    a.back-link:hover { color: var(--accent); }
+    .header h1 { font-size: 2.2rem; margin: 0 0 0.4rem 0; }
+    .header h1 span { color: var(--accent); }
+    .header p { color: var(--text-muted); margin: 0 0 1.5rem 0; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 2rem;
+      align-items: start;
+    }
+    @media (max-width: 1000px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    #map {
+      height: 460px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      box-shadow: 0 4px 6px -1px rgba(0,0,0,0.2);
+    }
+    #map .leaflet-tile-pane {
+      filter: invert(100%) hue-rotate(180deg) brightness(85%) contrast(90%);
+    }
+
+    .stop-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 1rem;
+    }
+    .stop-pill {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 0.45rem 0.9rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .stop-pill:hover, .stop-pill.active {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--accent);
+    }
+    .stop-pill.tram.active, .stop-pill.tram:hover {
+      border-color: var(--tram);
+      background: rgba(168, 85, 247, 0.14);
+      color: #d8b4fe;
+    }
+
+    .board {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .board-header {
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .board-header h2 { margin: 0; font-size: 1.25rem; }
+    .board-sub { font-size: 0.82rem; color: var(--text-muted); margin-top: 0.2rem; }
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.25rem 0.55rem;
+      border-radius: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .badge-live { background: rgba(16, 185, 129, 0.18); color: var(--success); }
+    .badge-sched { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; }
+
+    .dep-row {
+      display: flex;
+      align-items: center;
+      padding: 0.9rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      gap: 0.9rem;
+    }
+    .dep-row:last-child { border-bottom: none; }
+    .svc-badge {
+      min-width: 52px;
+      text-align: center;
+      font-weight: 700;
+      padding: 0.3rem 0.45rem;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      font-size: 0.95rem;
+    }
+    .svc-badge.tram {
+      background: rgba(168, 85, 247, 0.2);
+      color: #d8b4fe;
+    }
+    .dep-dest { flex: 1; font-size: 0.98rem; font-weight: 500; }
+    .dep-time { font-weight: 700; color: var(--success); font-size: 0.95rem; white-space: nowrap; }
+    .dep-time.sched { color: var(--text-muted); }
+
+    .empty-state {
+      padding: 2rem 1.25rem;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.92rem;
+    }
+    .board-footer {
+      padding: 0.75rem 1.25rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+    .board-footer a { color: var(--accent); text-decoration: none; }
+    .board-footer a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <a href="index.html" class="back-link">← Back to Dashboard</a>
+
+    <div class="header">
+      <h1>Buses & <span>Trams</span></h1>
+      <p>Nottingham City Transport (NCTX) live departures & NET tram stops · Tap a marker or stop button</p>
+    </div>
+
+    <div class="layout">
+      <div>
+        <div id="map"></div>
+        <div class="stop-pills" id="stop-pills"></div>
+      </div>
+
+      <div class="board">
+        <div class="board-header">
+          <div>
+            <h2 id="board-title">Select a stop</h2>
+            <div class="board-sub" id="board-sub">Click any stop pin on the map</div>
+          </div>
+          <span id="board-badge" class="badge badge-live">Live</span>
+        </div>
+        <div id="departures">
+          <div class="empty-state">Loading departures...</div>
+        </div>
+        <div class="board-footer">
+          <span id="last-updated">Auto-refreshes every 30s</span>
+          <a id="external-link" href="https://www.nctx.co.uk/" target="_blank" rel="noopener">Open official stop page →</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const BUS_PROXY_URL = "https://YOUR_BUS_PROXY_URL.workers.dev";
+
+    const STOPS = [
+      {
+        id: "UN23",
+        name: "Uni West Gate (UN23)",
+        atco: "3390UN23",
+        type: "bus",
+        note: "Services incl. 36 (Beeston / City)",
+        lat: 52.9372,
+        lon: -1.2016,
+        url: "https://www.nctx.co.uk/stops/3390UN23"
+      },
+      {
+        id: "UN24",
+        name: "Uni West Gate (UN24)",
+        atco: "3390UN24",
+        type: "bus",
+        note: "Woodside Road near Broadgate · 36",
+        lat: 52.9375,
+        lon: -1.2020,
+        url: "https://www.nctx.co.uk/stops/3390UN24"
+      },
+      {
+        id: "J3",
+        name: "Victoria Centre (J3)",
+        atco: "3390J3",
+        type: "bus",
+        note: "Milton Street · 35, 35A, 35B",
+        lat: 52.9565,
+        lon: -1.1482,
+        url: "https://www.nctx.co.uk/stops/3390J3"
+      },
+      {
+        id: "J4",
+        name: "Victoria Centre (J4)",
+        atco: "3390J4",
+        type: "bus",
+        note: "Milton Street · Southbound",
+        lat: 52.9561,
+        lon: -1.1484,
+        url: "https://www.nctx.co.uk/stops/3390J4"
+      },
+      {
+        id: "TRAM-UON",
+        name: "University of Nottingham Tram",
+        atco: "9400ZZNOUNI1",
+        type: "tram",
+        note: "NET Line 1 (Hucknall – Toton Lane) · Scheduled",
+        lat: 52.9376,
+        lon: -1.1965,
+        url: "https://www.traveline.info/stops/9400ZZNOUNI1"
+      }
+    ];
+
+    let activeStop = STOPS[0];
+    const markers = {};
+
+    const map = L.map("map", { zoomControl: true }).setView([52.946, -1.175], 13);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "© OpenStreetMap contributors",
+      maxZoom: 19
+    }).addTo(map);
+
+    const pillContainer = document.getElementById("stop-pills");
+
+    STOPS.forEach(stop => {
+      const color = stop.type === "tram" ? "#a855f7" : "#38bdf8";
+
+      const marker = L.circleMarker([stop.lat, stop.lon], {
+        radius: 9,
+        fillColor: color,
+        color: "#ffffff",
+        weight: 2,
+        fillOpacity: 0.9
+      }).addTo(map);
+
+      marker.bindTooltip(`${stop.name}`, { direction: "top" });
+      marker.on("click", () => selectStop(stop.id, true));
+      markers[stop.id] = marker;
+
+      const btn = document.createElement("button");
+      btn.className = `stop-pill ${stop.type === "tram" ? "tram" : ""}`;
+      btn.id = `pill-${stop.id}`;
+      btn.textContent = stop.id === "TRAM-UON" ? "NET UoN Tram" : stop.id;
+      btn.onclick = () => selectStop(stop.id, true);
+      pillContainer.appendChild(btn);
+    });
+
+    function selectStop(id, pan = false) {
+      const found = STOPS.find(s => s.id === id);
+      if (!found) return;
+      activeStop = found;
+
+      document.querySelectorAll(".stop-pill").forEach(el => el.classList.remove("active"));
+      document.getElementById(`pill-${found.id}`).classList.add("active");
+
+      document.getElementById("board-title").textContent = found.name;
+      document.getElementById("board-sub").textContent = `${found.atco} · ${found.note}`;
+      document.getElementById("external-link").href = found.url;
+
+      const badge = document.getElementById("board-badge");
+      if (found.type === "tram") {
+        badge.textContent = "Scheduled";
+        badge.className = "badge badge-sched";
+      } else {
+        badge.textContent = "Live";
+        badge.className = "badge badge-live";
+      }
+
+      if (pan) {
+        map.setView([found.lat, found.lon], 16, { animate: true });
+      }
+
+      fetchDepartures(found);
+    }
+
+    async function fetchDepartures(stop) {
+      const container = document.getElementById("departures");
+      if (BUS_PROXY_URL.includes("YOUR_BUS_PROXY_URL")) {
+        container.innerHTML = `<div class="empty-state">Deploy your <strong>bus-proxy</strong> Cloudflare Worker and paste its URL into <code>BUS_PROXY_URL</code>.<br><br>You can still tap <strong>Open official stop page →</strong> below in the meantime.</div>`;
+        return;
+      }
+
+      try {
+        const res = await fetch(`${https://bus-proxy.alfie-hawkes2006.workers.dev/}?atco=${encodeURIComponent(stop.atco)}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const deps = data.departures || [];
+
+        if (deps.length === 0) {
+          container.innerHTML = `<div class="empty-state">No upcoming departures listed right now.</div>`;
+        } else {
+          container.innerHTML = deps.map(d => `
+            <div class="dep-row">
+              <div class="svc-badge ${stop.type === "tram" ? "tram" : ""}">${d.service}</div>
+              <div class="dep-dest">${d.destination}</div>
+              <div class="dep-time ${d.isLive ? "" : "sched"}">${d.expected}</div>
+            </div>
+          `).join("");
+        }
+
+        const now = new Date();
+        document.getElementById("last-updated").textContent =
+          `Updated ${now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
+      } catch (err) {
+        container.innerHTML = `<div class="empty-state">Could not load live times right now.</div>`;
+        console.error(err);
+      }
+    }
+
+    // Fit map around all stops on first load
+    const group = L.featureGroup(Object.values(markers));
+    map.fitBounds(group.getBounds().pad(0.25));
+
+    selectStop(STOPS[0].id, false);
+    setInterval(() => fetchDepartures(activeStop), 30000);
+  </script>
+</body>
+</html>
