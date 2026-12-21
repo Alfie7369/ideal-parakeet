@@ -79,7 +79,7 @@
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 1rem;
-      margin-bottom: 1rem;
+      margin-bottom: 1.25rem;
     }
     @media (max-width: 700px) {
       .summary-bar { grid-template-columns: 1fr; }
@@ -94,7 +94,7 @@
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 1rem;
-      margin-bottom: 1.25rem;
+      margin-top: 1.25rem;
     }
     @media (max-width: 700px) {
       .uk-bar { grid-template-columns: 1fr; }
@@ -267,19 +267,6 @@
       </div>
     </div>
 
-    <div class="uk-bar">
-      <div class="uk-card" onclick="jumpToExtreme('cheapest')">
-        <div class="stat-label">🇬🇧 UK Cheapest (<span id="uk-grade-low">E10</span>)</div>
-        <div class="stat-value cheap" id="uk-cheapest">--</div>
-        <div class="stat-sub" id="uk-cheapest-sub">--</div>
-      </div>
-      <div class="uk-card" onclick="jumpToExtreme('mostExpensive')">
-        <div class="stat-label">🇬🇧 UK Most Expensive (<span id="uk-grade-high">E10</span>)</div>
-        <div class="stat-value high" id="uk-expensive">--</div>
-        <div class="stat-sub" id="uk-expensive-sub">--</div>
-      </div>
-    </div>
-
     <div class="layout">
       <div id="map"></div>
 
@@ -291,6 +278,19 @@
         <div class="board-list" id="station-list">
           <div class="empty-state">Fetching live fuel prices...</div>
         </div>
+      </div>
+    </div>
+
+    <div class="uk-bar">
+      <div class="uk-card" onclick="jumpToExtreme('cheapest')">
+        <div class="stat-label">🇬🇧 UK Cheapest (<span id="uk-grade-low">E10</span>)</div>
+        <div class="stat-value cheap" id="uk-cheapest">--</div>
+        <div class="stat-sub" id="uk-cheapest-sub">--</div>
+      </div>
+      <div class="uk-card" onclick="jumpToExtreme('mostExpensive')">
+        <div class="stat-label">🇬🇧 UK Most Expensive (<span id="uk-grade-high">E10</span>)</div>
+        <div class="stat-value high" id="uk-expensive">--</div>
+        <div class="stat-sub" id="uk-expensive-sub">--</div>
       </div>
     </div>
   </div>
