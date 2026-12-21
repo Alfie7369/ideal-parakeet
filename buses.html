@@ -55,7 +55,7 @@
     }
 
     #map {
-      height: 460px;
+      height: 500px;
       border-radius: 12px;
       border: 1px solid var(--border);
       background: #0f172a;
@@ -170,7 +170,7 @@
 
     <div class="header">
       <h1>Buses & <span>Trams</span></h1>
-      <p>Nottingham City Transport (NCTX) live departures & NET tram stops · Tap a marker or stop button</p>
+      <p>Nottingham City Transport (NCTX) live departures & NET tram stops · Tap a marker or quick-select button</p>
     </div>
 
     <div class="layout">
@@ -203,6 +203,7 @@
     const BUS_PROXY_URL = "https://bus-proxy.alfie-hawkes2006.workers.dev";
 
     const STOPS = [
+      // Featured Bus Stops (with live NCTX departures)
       {
         id: "UN23",
         name: "Uni West Gate (UN23)",
@@ -211,7 +212,8 @@
         note: "Services incl. 36 (Beeston / City)",
         lat: 52.934549,
         lon: -1.206212,
-        url: "https://www.nctx.co.uk/stops/3390UN23"
+        url: "https://www.nctx.co.uk/stops/3390UN23",
+        pill: true
       },
       {
         id: "UN24",
@@ -221,7 +223,8 @@
         note: "Woodside Road near Broadgate · 36",
         lat: 52.934180,
         lon: -1.205955,
-        url: "https://www.nctx.co.uk/stops/3390UN24"
+        url: "https://www.nctx.co.uk/stops/3390UN24",
+        pill: true
       },
       {
         id: "J3",
@@ -231,7 +234,8 @@
         note: "Milton Street · 35, 35A, 35B",
         lat: 52.9565,
         lon: -1.1482,
-        url: "https://www.nctx.co.uk/stops/3390J3"
+        url: "https://www.nctx.co.uk/stops/3390J3",
+        pill: true
       },
       {
         id: "J4",
@@ -241,8 +245,11 @@
         note: "Milton Street · Southbound",
         lat: 52.9561,
         lon: -1.1484,
-        url: "https://www.nctx.co.uk/stops/3390J4"
+        url: "https://www.nctx.co.uk/stops/3390J4",
+        pill: true
       },
+
+      // Featured Tram Stops (with 9400ZZNO... ATCO codes for scheduled lookups)
       {
         id: "TRAM-UON-NE",
         name: "UoN Tram (NE-bound)",
@@ -251,7 +258,8 @@
         note: "Towards City / Hucknall · Scheduled",
         lat: 52.937303,
         lon: -1.188355,
-        url: "https://www.traveline.info/stops/9400ZZNOUNI1"
+        url: "https://www.traveline.info/stops/9400ZZNOUNI1",
+        pill: true
       },
       {
         id: "TRAM-UON-SW",
@@ -261,7 +269,8 @@
         note: "Towards Beeston / Toton Lane · Scheduled",
         lat: 52.937228,
         lon: -1.188292,
-        url: "https://www.traveline.info/stops/9400ZZNOUNI2"
+        url: "https://www.traveline.info/stops/9400ZZNOUNI2",
+        pill: true
       },
       {
         id: "TRAM-BLV-E",
@@ -271,7 +280,8 @@
         note: "Towards City / Hucknall · Scheduled",
         lat: 52.93224,
         lon: -1.20219,
-        url: "https://www.traveline.info/stops/9400ZZNOBLV1"
+        url: "https://www.traveline.info/stops/9400ZZNOBLV1",
+        pill: true
       },
       {
         id: "TRAM-BLV-W",
@@ -281,8 +291,10 @@
         note: "Towards Beeston / Toton Lane · Scheduled",
         lat: 52.93214,
         lon: -1.20219,
-        url: "https://www.traveline.info/stops/9400ZZNOBLV2"
-      }
+        url: "https://www.traveline.info/stops/9400ZZNOBLV2",
+        pill: true
+      },
+
       // Remaining 48 NET Tram Stops (from multiplestops.csv)
       { id: "TRAM-BCL", name: "Bramcote Lane (Sandby Court)", atco: "3300ZZNOBCL0", type: "tram", note: "NET Tram · Chilwell", lat: 52.921582, lon: -1.236225, url: "https://www.traveline.info/stops/3300ZZNOBCL0" },
       { id: "TRAM-BEE", name: "Beeston Centre Interchange", atco: "3300ZZNOBEE0", type: "tram", note: "NET Tram · Beeston", lat: 52.925362, lon: -1.214777, url: "https://www.traveline.info/stops/3300ZZNOBEE0" },
@@ -331,7 +343,7 @@
       { id: "TRAM-TFR", name: "The Forest P&R", atco: "3390ZZNOTFR0", type: "tram", note: "NET Tram · The Forest", lat: 52.965393, lon: -1.167218, url: "https://www.traveline.info/stops/3390ZZNOTFR0" },
       { id: "TRAM-WFL", name: "Wilford Lane", atco: "3390ZZNOWFL0", type: "tram", note: "NET Tram · Wilford", lat: 52.925926, lon: -1.156165, url: "https://www.traveline.info/stops/3390ZZNOWFL0" },
       { id: "TRAM-WFV", name: "Wilford Village", atco: "3390ZZNOWFV0", type: "tram", note: "NET Tram · Wilford", lat: 52.935744, lon: -1.155676, url: "https://www.traveline.info/stops/3390ZZNOWFV0" },
-      { id: "TRAM-WKS", name: "Wilkinson Street", atco: "3390ZZNOWKS0", type: "tram", note: "NET Tram · Basford", lat: 52.971878, lon: -1.177964, url: "https://www.traveline.info/stops/3390ZZNOWKS0" },
+      { id: "TRAM-WKS", name: "Wilkinson Street", atco: "3390ZZNOWKS0", type: "tram", note: "NET Tram · Basford", lat: 52.971878, lon: -1.177964, url: "https://www.traveline.info/stops/3390ZZNOWKS0" }
     ];
 
     const LABELS = {
@@ -344,7 +356,7 @@
     let activeStop = STOPS[0];
     const markers = {};
 
-    const map = L.map("map", { zoomControl: true }).setView([52.946, -1.175], 13);
+    const map = L.map("map", { zoomControl: true }).setView([52.946, -1.175], 12);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: "© OpenStreetMap contributors",
       maxZoom: 19
@@ -356,10 +368,10 @@
       const color = stop.type === "tram" ? "#a855f7" : "#38bdf8";
 
       const marker = L.circleMarker([stop.lat, stop.lon], {
-        radius: 9,
+        radius: stop.pill ? 9 : 6,
         fillColor: color,
         color: "#ffffff",
-        weight: 2,
+        weight: stop.pill ? 2 : 1.5,
         fillOpacity: 0.9
       }).addTo(map);
 
@@ -367,12 +379,14 @@
       marker.on("click", () => selectStop(stop.id, true));
       markers[stop.id] = marker;
 
-      const btn = document.createElement("button");
-      btn.className = `stop-pill ${stop.type === "tram" ? "tram" : ""}`;
-      btn.id = `pill-${stop.id}`;
-      btn.textContent = LABELS[stop.id] || stop.id;
-      btn.onclick = () => selectStop(stop.id, true);
-      pillContainer.appendChild(btn);
+      if (stop.pill) {
+        const btn = document.createElement("button");
+        btn.className = `stop-pill ${stop.type === "tram" ? "tram" : ""}`;
+        btn.id = `pill-${stop.id}`;
+        btn.textContent = LABELS[stop.id] || stop.id;
+        btn.onclick = () => selectStop(stop.id, true);
+        pillContainer.appendChild(btn);
+      }
     });
 
     function selectStop(id, pan = false) {
@@ -381,15 +395,16 @@
       activeStop = found;
 
       document.querySelectorAll(".stop-pill").forEach(el => el.classList.remove("active"));
-      document.getElementById(`pill-${found.id}`).classList.add("active");
+      const pillEl = document.getElementById(`pill-${found.id}`);
+      if (pillEl) pillEl.classList.add("active");
 
       document.getElementById("board-title").textContent = found.name;
-      document.getElementById("board-sub").textContent = `${found.atco} · ${found.note}`;
+      document.getElementById("board-sub").textContent = `${found.atco ? found.atco + " · " : ""}${found.note}`;
       document.getElementById("external-link").href = found.url;
 
       const badge = document.getElementById("board-badge");
       if (found.type === "tram") {
-        badge.textContent = "Scheduled";
+        badge.textContent = found.atco ? "Scheduled" : "Tram Stop";
         badge.className = "badge badge-sched";
       } else {
         badge.textContent = "Live";
@@ -397,7 +412,7 @@
       }
 
       if (pan) {
-        map.setView([found.lat, found.lon], 16, { animate: true });
+        map.setView([found.lat, found.lon], found.pill ? 16 : 15, { animate: true });
       }
 
       fetchDepartures(found);
@@ -405,6 +420,13 @@
 
     async function fetchDepartures(stop) {
       const container = document.getElementById("departures");
+
+      if (!stop.atco) {
+        container.innerHTML = `<div class="empty-state">Map pin added for <strong>${stop.name}</strong>.<br><br>Use <strong>Open official stop page →</strong> below for NET times.</div>`;
+        document.getElementById("last-updated").textContent = "Map view only";
+        return;
+      }
+
       if (BUS_PROXY_URL.includes("YOUR_BUS_PROXY_URL")) {
         container.innerHTML = `<div class="empty-state">Deploy your <strong>bus-proxy</strong> Cloudflare Worker and paste its URL into <code>BUS_PROXY_URL</code>.<br><br>You can still tap <strong>Open official stop page →</strong> below in the meantime.</div>`;
         return;
@@ -437,12 +459,14 @@
       }
     }
 
-    // Fit map around all stops on first load
-    const group = L.featureGroup(Object.values(markers));
+    const featuredMarkers = STOPS.filter(s => s.pill).map(s => markers[s.id]);
+    const group = L.featureGroup(featuredMarkers);
     map.fitBounds(group.getBounds().pad(0.25));
 
     selectStop(STOPS[0].id, false);
-    setInterval(() => fetchDepartures(activeStop), 30000);
+    setInterval(() => {
+      if (activeStop.atco) fetchDepartures(activeStop);
+    }, 30000);
   </script>
 </body>
 </html>
