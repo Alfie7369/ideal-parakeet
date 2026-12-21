@@ -200,7 +200,7 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    const BUS_PROXY_URL = "https://YOUR_BUS_PROXY_URL.workers.dev";
+    const BUS_PROXY_URL = "https://bus-proxy.alfie-hawkes2006.workers.dev";
 
     const STOPS = [
       {
@@ -325,7 +325,7 @@
       }
 
       try {
-        const res = await fetch(`${https://bus-proxy.alfie-hawkes2006.workers.dev/}?atco=${encodeURIComponent(stop.atco)}`);
+        const res = await fetch(`${BUS_PROXY_URL}?atco=${encodeURIComponent(stop.atco)}`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         const deps = data.departures || [];
