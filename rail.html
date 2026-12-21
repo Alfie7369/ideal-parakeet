@@ -409,10 +409,10 @@
         lines.forEach(line => {
           const [code, name, lat, lon] = line.split(',');
           if (!code || !name) return;
-          const cleanCode = code.trim().toUpperCase();
-          const cleanName = name.trim();
-          const parsedLat = parseFloat(lat);
-          const parsedLon = parseFloat(lon);
+          const cleanCode = code.trim().replace(/^"|"$/g, '').toUpperCase();
+          const cleanName = name.trim().replace(/^"|"$/g, '');
+          const parsedLat = parseFloat(lat ? lat.trim().replace(/^"|"$/g, '') : '');
+          const parsedLon = parseFloat(lon ? lon.trim().replace(/^"|"$/g, '') : '');
 
           stationsList.push({
             code: cleanCode,
