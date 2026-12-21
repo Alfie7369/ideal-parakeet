@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <title>Fuel Prices | Hawkes House</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card-bg: #1e293b;
+      --accent: #38bdf8;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --border: #334155;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+    }
+    body {
+      font-family: ui-sans-serif, system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text-main);
+      margin: 0;
+      padding: 2rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      box-sizing: border-box;
+    }
+    .container { max-width: 1400px; width: 100%; }
+    a.back-link {
+      color: var(--text-muted);
+      text-decoration: none;
+      display: inline-block;
+      margin-bottom: 1.5rem;
+      font-size: 0.95rem;
+    }
+    a.back-link:hover { color: var(--accent); }
+    .header h1 { font-size: 2.2rem; margin: 0 0 0.4rem 0; }
+    .header h1 span { color: var(--accent); }
+    .header p { color: var(--text-muted); margin: 0 0 1.25rem 0; font-size: 0.95rem; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+    .pill-group { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; }
+    .pill-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-right: 0.25rem;
+    }
+    .pill {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 0.42rem 0.9rem;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .pill:hover, .pill.active {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+    }
+
+    .summary-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+    @media (max-width: 700px) {
+      .summary-bar { grid-template-columns: 1fr; }
+    }
+    .stat-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.85rem 1.1rem;
+    }
+    .stat-label { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat-value { font-size: 1.25rem; font-weight: 700; margin-top: 0.2rem; }
+    .stat-sub { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.15rem; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 2rem;
+      align-items: start;
+    }
+    @media (max-width: 1000px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    #map {
+      height: 540px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      cursor: crosshair;
+    }
+    #map .leaflet-tile-pane {
+      filter: invert(100%) hue-rotate(180deg) brightness(85%) contrast(90%);
+    }
+    .leaflet-popup-content-wrapper {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 10px;
+    }
+    .leaflet-popup-tip { background: #1e293b; }
+    .popup-title { font-weight: 700; font-size: 1rem; margin-bottom: 0.2rem; }
+    .popup-addr { font-size: 0.78rem; color: #94a3b8; margin-bottom: 0.5rem; }
+    .popup-prices {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.3rem 0.75rem;
+      font-size: 0.82rem;
+      margin-bottom: 0.55rem;
+    }
+    .popup-link {
+      color: #38bdf8;
+      text-decoration: none;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .popup-link:hover { text-decoration: underline; }
+
+    .board {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .board-header {
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .board-header h2 { margin: 0; font-size: 1.15rem; }
+    .board-list { max-height: 482px; overflow-y: auto; }
+    .station-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.9rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      gap: 1rem;
+      transition: background 0.15s;
+    }
+    .station-row:last-child { border-bottom: none; }
+    .station-row:hover { background: rgba(56, 189, 248, 0.08); }
+    .st-name { font-weight: 600; font-size: 0.96rem; display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem; }
+    .st-addr { font-size: 0.79rem; color: var(--text-muted); margin-top: 2px; }
+    .st-right { text-align: right; white-space: nowrap; }
+    .st-price { font-size: 1.15rem; font-weight: 700; }
+    .st-dist { font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; }
+    .tag {
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 0.12rem 0.4rem;
+      border-radius: 4px;
+      text-transform: uppercase;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+    }
+    .tag-24h { background: rgba(16, 185, 129, 0.16); color: var(--success); }
+    .tag-ms { background: rgba(245, 158, 11, 0.16); color: var(--warning); }
+    .cheap { color: var(--success); }
+    .mid { color: var(--warning); }
+    .high { color: var(--danger); }
+    .empty-state {
+      padding: 2rem 1.25rem;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.92rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <a href="index.html" class="back-link">← Back to Dashboard</a>
+
+    <div class="header">
+      <h1>Fuel <span>Prices</span></h1>
+      <p>UK Fuel Finder CSV · Tap a preset, use GPS, or click anywhere on the map to search nearby forecourts</p>
+    </div>
+
+    <div class="controls">
+      <div class="pill-group" id="area-pills">
+        <button class="pill active" onclick="selectArea('Beeston', 52.9278, -1.2145, this)">Beeston</button>
+        <button class="pill" onclick="selectArea('Nottingham', 52.9548, -1.1581, this)">Nottingham</button>
+        <button class="pill" onclick="selectArea('Burbage', 52.5336, -1.3514, this)">Burbage</button>
+        <button class="pill" onclick="useGPS(this)">Nearest (GPS)</button>
+      </div>
+      <div class="pill-group" id="grade-pills">
+        <button class="pill active" onclick="selectGrade('E10', 'E10 Petrol', this)">E10 Petrol</button>
+        <button class="pill" onclick="selectGrade('E5', 'E5 Super', this)">E5 Super</button>
+        <button class="pill" onclick="selectGrade('B7S', 'B7S Diesel', this)">B7S Diesel</button>
+        <button class="pill" onclick="selectGrade('B7P', 'B7P Premium', this)">B7P Premium</button>
+      </div>
+    </div>
+
+    <div class="controls" style="margin-bottom: 1.25rem;">
+      <div class="pill-group" id="radius-pills">
+        <span class="pill-label">Radius:</span>
+        <button class="pill" onclick="selectRadius(2, this)">2 mi</button>
+        <button class="pill active" onclick="selectRadius(5, this)">5 mi</button>
+        <button class="pill" onclick="selectRadius(10, this)">10 mi</button>
+        <button class="pill" onclick="selectRadius(15, this)">15 mi</button>
+      </div>
+      <div class="pill-group" id="sort-pills">
+        <span class="pill-label">Sort:</span>
+        <button class="pill active" onclick="selectSort('price', this)">Cheapest</button>
+        <button class="pill" onclick="selectSort('dist', this)">Nearest</button>
+      </div>
+    </div>
+
+    <div class="summary-bar">
+      <div class="stat-card">
+        <div class="stat-label">Cheapest Nearby</div>
+        <div class="stat-value cheap" id="stat-cheapest">--</div>
+        <div class="stat-sub" id="stat-cheapest-sub">--</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Closest Station</div>
+        <div class="stat-value" id="stat-nearest">--</div>
+        <div class="stat-sub" id="stat-nearest-sub">--</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Area Average</div>
+        <div class="stat-value" id="stat-avg">--</div>
+        <div class="stat-sub" id="stat-avg-sub">--</div>
+      </div>
+    </div>
+
+    <div class="layout">
+      <div id="map"></div>
+
+      <div class="board">
+        <div class="board-header">
+          <h2 id="board-title">Beeston — E10 Petrol</h2>
+          <span id="board-count" style="font-size: 0.82rem; color: var(--text-muted);">Loading CSV...</span>
+        </div>
+        <div class="board-list" id="station-list">
+          <div class="empty-state">Loading fuel-prices.csv...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/papaparse@5.4.1/papaparse.min.js"></script>
+  <script>
+    const CSV_PATH = "fuel-prices.csv";
+
+    let currentArea = { name: "Beeston", lat: 52.9278, lon: -1.2145 };
+    let currentGrade = "E10";
+    let currentGradeLabel = "E10 Petrol";
+    let currentRadius = 5;
+    let currentSort = "price";
+    let allStations = [];
+    const stationMarkers = {};
+
+    const map = L.map("map", { zoomControl: true }).setView([currentArea.lat, currentArea.lon], 12);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "© OpenStreetMap contributors",
+      maxZoom: 19
+    }).addTo(map);
+
+    const centerLayer = L.layerGroup().addTo(map);
+    const markerLayer = L.layerGroup().addTo(map);
+
+    // Click anywhere on the map to re-centre search
+    map.on("click", e => {
+      document.querySelectorAll("#area-pills .pill").forEach(p => p.classList.remove("active"));
+      currentArea = { name: "Map Pin", lat: e.latlng.lat, lon: e.latlng.lng };
+      renderStations(false);
+    });
+
+    function selectArea(name, lat, lon, btn) {
+      document.querySelectorAll("#area-pills .pill").forEach(p => p.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      currentArea = { name, lat, lon };
+      renderStations(true);
+    }
+
+    function selectGrade(grade, label, btn) {
+      document.querySelectorAll("#grade-pills .pill").forEach(p => p.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      currentGrade = grade;
+      currentGradeLabel = label;
+      renderStations(false);
+    }
+
+    function selectRadius(miles, btn) {
+      document.querySelectorAll("#radius-pills .pill").forEach(p => p.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      currentRadius = miles;
+      renderStations(true);
+    }
+
+    function selectSort(mode, btn) {
+      document.querySelectorAll("#sort-pills .pill").forEach(p => p.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      currentSort = mode;
+      renderStations(false);
+    }
+
+    function useGPS(btn) {
+      if (!navigator.geolocation) return alert("Geolocation is not supported in this browser.");
+      btn.textContent = "Locating...";
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          btn.textContent = "Nearest (GPS)";
+          selectArea("Near You", pos.coords.latitude, pos.coords.longitude, btn);
+        },
+        err => {
+          btn.textContent = "Nearest (GPS)";
+          alert(`Location unavailable: ${err.message}`);
+        }
+      );
+    }
+
+    function distMiles(lat1, lon1, lat2, lon2) {
+      const R = 3958.8;
+      const toRad = d => d * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function parseBool(v) {
+      return String(v || "").trim().toLowerCase() === "true";
+    }
+
+    function parsePrice(v) {
+      const n = parseFloat(v);
+      return Number.isFinite(n) && n > 0 ? n : null;
+    }
+
+    function formatAddress(row) {
+      return [
+        row["forecourts.location.address_line_1"],
+        row["forecourts.location.city"],
+        row["forecourts.location.postcode"]
+      ].map(s => (s || "").trim()).filter(Boolean).join(", ");
+    }
+
+    function focusStation(id, lat, lon) {
+      map.setView([lat, lon], 15, { animate: true });
+      const marker = stationMarkers[id];
+      if (marker) marker.openPopup();
+    }
+
+    function buildPopup(s) {
+      const rows = [
+        ["E10 Petrol", s.prices.E10],
+        ["E5 Super", s.prices.E5],
+        ["B7S Diesel", s.prices.B7S],
+        ["B7P Premium", s.prices.B7P]
+      ]
+        .filter(([, p]) => p !== null)
+        .map(([label, p]) => `<div><span style="color:#94a3b8;">${label}:</span> <strong>${p.toFixed(1)}p</strong></div>`)
+        .join("");
+
+      const gmaps = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}`;
+      return `
+        <div class="popup-title">${s.name}</div>
+        <div class="popup-addr">${s.address} · ${s.dist.toFixed(1)} mi</div>
+        <div class="popup-prices">${rows}</div>
+        <a class="popup-link" href="${gmaps}" target="_blank" rel="noopener">Directions in Google Maps →</a>
+      `;
+    }
+
+    function loadCSV() {
+      const listEl = document.getElementById("station-list");
+      Papa.parse(CSV_PATH, {
+        download: true,
+        header: true,
+        skipEmptyLines: true,
+        complete: results => {
+          allStations = results.data
+            .filter(r => !parseBool(r["forecourts.temporary_closure"]) && !parseBool(r["forecourts.permanent_closure"]))
+            .map((r, idx) => {
+              const lat = parseFloat(r["forecourts.location.latitude"]);
+              const lon = parseFloat(r["forecourts.location.longitude"]);
+              if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+
+              const brand = (r["forecourts.brand_name"] || "").trim();
+              const trading = (r["forecourts.trading_name"] || "").trim();
+
+              return {
+                id: r["forecourts.node_id"] || `st-${idx}`,
+                name: brand || trading || "Fuel Station",
+                address: formatAddress(r),
+                lat,
+                lon,
+                is24h: parseBool(r["forecourts.amenities.twenty_four_hour_fuel"]),
+                isSupermarket: parseBool(r["forecourts.is_supermarket_service_station"]),
+                isMotorway: parseBool(r["forecourts.is_motorway_service_station"]),
+                prices: {
+                  E10: parsePrice(r["forecourts.fuel_price.E10"]),
+                  E5: parsePrice(r["forecourts.fuel_price.E5"]),
+                  B7S: parsePrice(r["forecourts.fuel_price.B7S"]),
+                  B7P: parsePrice(r["forecourts.fuel_price.B7P"])
+                }
+              };
+            })
+            .filter(Boolean);
+
+          renderStations(true);
+        },
+        error: err => {
+          listEl.innerHTML = `<div class="empty-state" style="color: var(--danger);">Could not load <code>${CSV_PATH}</code> (${err.message}). Make sure it is uploaded next to <code>fuel.html</code>.</div>`;
+        }
+      });
+    }
+
+    function renderStations(fitMap = false) {
+      const listEl = document.getElementById("station-list");
+      document.getElementById("board-title").textContent = `${currentArea.name} — ${currentGradeLabel}`;
+
+      centerLayer.clearLayers();
+      markerLayer.clearLayers();
+      Object.keys(stationMarkers).forEach(k => delete stationMarkers[k]);
+
+      // Draw centre marker & radius circle
+      const circle = L.circle([currentArea.lat, currentArea.lon], {
+        radius: currentRadius * 1609.34,
+        color: "#38bdf8",
+        weight: 1.5,
+        dashArray: "6 6",
+        fillColor: "#38bdf8",
+        fillOpacity: 0.05
+      }).addTo(centerLayer);
+
+      L.circleMarker([currentArea.lat, currentArea.lon], {
+        radius: 7,
+        fillColor: "#38bdf8",
+        color: "#ffffff",
+        weight: 2.5,
+        fillOpacity: 1
+      }).bindTooltip(currentArea.name, { direction: "top" }).addTo(centerLayer);
+
+      if (fitMap) {
+        map.fitBounds(circle.getBounds(), { padding: [20, 20] });
+      }
+
+      if (allStations.length === 0) return;
+
+      const nearby = allStations
+        .map(s => {
+          const price = s.prices[currentGrade];
+          if (price === null) return null;
+          const dist = distMiles(currentArea.lat, currentArea.lon, s.lat, s.lon);
+          if (dist > currentRadius) return null;
+          return { ...s, price, dist };
+        })
+        .filter(Boolean);
+
+      if (nearby.length === 0) {
+        listEl.innerHTML = `<div class="empty-state">No ${currentGradeLabel} prices found within ${currentRadius} miles. Try a larger radius.</div>`;
+        document.getElementById("board-count").textContent = "0 sites";
+        document.getElementById("stat-cheapest").textContent = "--";
+        document.getElementById("stat-cheapest-sub").textContent = "--";
+        document.getElementById("stat-nearest").textContent = "--";
+        document.getElementById("stat-nearest-sub").textContent = "--";
+        document.getElementById("stat-avg").textContent = "--";
+        document.getElementById("stat-avg-sub").textContent = "--";
+        return;
+      }
+
+      // Summary stats
+      const cheapest = nearby.reduce((a, b) => a.price <= b.price ? a : b);
+      const nearest = nearby.reduce((a, b) => a.dist <= b.dist ? a : b);
+      const avg = nearby.reduce((sum, s) => sum + s.price, 0) / nearby.length;
+
+      document.getElementById("stat-cheapest").textContent = `${cheapest.price.toFixed(1)}p`;
+      document.getElementById("stat-cheapest-sub").textContent = `${cheapest.name} · ${cheapest.dist.toFixed(1)} mi`;
+      document.getElementById("stat-nearest").textContent = `${nearest.dist.toFixed(1)} mi`;
+      document.getElementById("stat-nearest-sub").textContent = `${nearest.name} · ${nearest.price.toFixed(1)}p`;
+      document.getElementById("stat-avg").textContent = `${avg.toFixed(1)}p`;
+      document.getElementById("stat-avg-sub").textContent = `${nearby.length} sites within ${currentRadius} mi`;
+
+      const min = cheapest.price;
+      const max = nearby.reduce((m, s) => Math.max(m, s.price), min);
+      const span = Math.max(max - min, 1);
+
+      nearby.sort((a, b) => currentSort === "price" ? a.price - b.price : a.dist - b.dist);
+
+      document.getElementById("board-count").textContent =
+        `${nearby.length} sites · ${currentSort === "price" ? "cheapest first" : "nearest first"}`;
+
+      listEl.innerHTML = nearby.map(s => {
+        const ratio = (s.price - min) / span;
+        const cls = ratio < 0.34 ? "cheap" : ratio < 0.67 ? "mid" : "high";
+        const color = ratio < 0.34 ? "#10b981" : ratio < 0.67 ? "#f59e0b" : "#ef4444";
+
+        const marker = L.circleMarker([s.lat, s.lon], {
+          radius: 9,
+          fillColor: color,
+          color: "#ffffff",
+          weight: 2,
+          fillOpacity: 0.9
+        })
+          .bindTooltip(`<strong>${s.name}</strong>: ${s.price.toFixed(1)}p (${s.dist.toFixed(1)} mi)`, { direction: "top" })
+          .bindPopup(buildPopup(s))
+          .addTo(markerLayer);
+
+        stationMarkers[s.id] = marker;
+
+        const tags = [
+          s.is24h ? `<span class="tag tag-24h">24h</span>` : "",
+          s.isSupermarket ? `<span class="tag">Supermarket</span>` : "",
+          s.isMotorway ? `<span class="tag tag-ms">Motorway</span>` : ""
+        ].join("");
+
+        return `
+          <div class="station-row" onclick="focusStation('${s.id}', ${s.lat}, ${s.lon})">
+            <div>
+              <div class="st-name">${s.name} ${tags}</div>
+              <div class="st-addr">${s.address}</div>
+            </div>
+            <div class="st-right">
+              <div class="st-price ${cls}">${s.price.toFixed(1)}p</div>
+              <div class="st-dist">${s.dist.toFixed(1)} mi</div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    loadCSV();
+  </script>
+</body>
+</html>
