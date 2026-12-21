@@ -79,7 +79,7 @@
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 1rem;
-      margin-bottom: 1.25rem;
+      margin-bottom: 1rem;
     }
     @media (max-width: 700px) {
       .summary-bar { grid-template-columns: 1fr; }
@@ -90,6 +90,24 @@
       border-radius: 10px;
       padding: 0.85rem 1.1rem;
     }
+    .uk-bar {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+    @media (max-width: 700px) {
+      .uk-bar { grid-template-columns: 1fr; }
+    }
+    .uk-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.85rem 1.1rem;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .uk-card:hover { border-color: var(--accent); }
     .stat-label { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
     .stat-value { font-size: 1.25rem; font-weight: 700; margin-top: 0.2rem; }
     .stat-sub { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.15rem; }
@@ -249,6 +267,19 @@
       </div>
     </div>
 
+    <div class="uk-bar">
+      <div class="uk-card" onclick="jumpToExtreme('cheapest')">
+        <div class="stat-label">🇬🇧 UK Cheapest (<span id="uk-grade-low">E10</span>)</div>
+        <div class="stat-value cheap" id="uk-cheapest">--</div>
+        <div class="stat-sub" id="uk-cheapest-sub">--</div>
+      </div>
+      <div class="uk-card" onclick="jumpToExtreme('mostExpensive')">
+        <div class="stat-label">🇬🇧 UK Most Expensive (<span id="uk-grade-high">E10</span>)</div>
+        <div class="stat-value high" id="uk-expensive">--</div>
+        <div class="stat-sub" id="uk-expensive-sub">--</div>
+      </div>
+    </div>
+
     <div class="layout">
       <div id="map"></div>
 
@@ -274,6 +305,7 @@
     let currentRadius = 5;
     let currentSort = "price";
     let cachedStations = [];
+    let ukExtremes = {};
     const stationMarkers = {};
 
     const map = L.map("map", { zoomControl: true }).setView([currentArea.lat, currentArea.lon], 12);
@@ -285,7 +317,6 @@
     const centerLayer = L.layerGroup().addTo(map);
     const markerLayer = L.layerGroup().addTo(map);
 
-    // Click anywhere on the map to re-centre search
     map.on("click", e => {
       document.querySelectorAll("#area-pills .pill").forEach(p => p.classList.remove("active"));
       currentArea = { name: "Map Pin", lat: e.latlng.lat, lon: e.latlng.lng };
@@ -336,6 +367,36 @@
       );
     }
 
+    function jumpToExtreme(kind) {
+      const target = ukExtremes[currentGrade]?.[kind];
+      if (!target) return;
+      document.querySelectorAll("#area-pills .pill").forEach(p => p.classList.remove("active"));
+      currentArea = { name: target.name, lat: target.lat, lon: target.lon };
+      loadFuel(true);
+    }
+
+    function renderUkExtremes() {
+      const entry = ukExtremes[currentGrade] || {};
+      document.getElementById("uk-grade-low").textContent = currentGrade;
+      document.getElementById("uk-grade-high").textContent = currentGrade;
+
+      if (entry.cheapest) {
+        document.getElementById("uk-cheapest").textContent = `${entry.cheapest.price.toFixed(1)}p`;
+        document.getElementById("uk-cheapest-sub").textContent = `${entry.cheapest.name} · ${entry.cheapest.address}`;
+      } else {
+        document.getElementById("uk-cheapest").textContent = "--";
+        document.getElementById("uk-cheapest-sub").textContent = "--";
+      }
+
+      if (entry.mostExpensive) {
+        document.getElementById("uk-expensive").textContent = `${entry.mostExpensive.price.toFixed(1)}p`;
+        document.getElementById("uk-expensive-sub").textContent = `${entry.mostExpensive.name} · ${entry.mostExpensive.address}`;
+      } else {
+        document.getElementById("uk-expensive").textContent = "--";
+        document.getElementById("uk-expensive-sub").textContent = "--";
+      }
+    }
+
     function distMiles(lat1, lon1, lat2, lon2) {
       const R = 3958.8;
       const toRad = d => d * Math.PI / 180;
@@ -383,7 +444,9 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         if (data.error) throw new Error(data.error);
-        cachedStations = Array.isArray(data) ? data : [];
+        cachedStations = Array.isArray(data) ? data : (data.stations || []);
+        ukExtremes = data.ukExtremes || {};
+        renderUkExtremes();
         renderStations(fitMap);
       } catch (err) {
         listEl.innerHTML = `<div class="empty-state" style="color: var(--danger);">Could not load live fuel prices (${err.message}).</div>`;
@@ -394,6 +457,7 @@
     function renderStations(fitMap = false) {
       const listEl = document.getElementById("station-list");
       document.getElementById("board-title").textContent = `${currentArea.name} — ${currentGradeLabel}`;
+      renderUkExtremes();
 
       centerLayer.clearLayers();
       markerLayer.clearLayers();
