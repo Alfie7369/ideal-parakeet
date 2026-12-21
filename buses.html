@@ -459,6 +459,82 @@
       }
     }
 
+    // Load all 7,465 active bus stops from bus-stops.json and render only when zoomed in
+    const canvasRenderer = L.canvas({ padding: 0.5 });
+    const allBusLayer = L.layerGroup().addTo(map);
+    let allBusStops = [];
+
+    const busHint = document.createElement("div");
+    busHint.style.cssText = "font-size:0.78rem;color:#94a3b8;margin-top:0.5rem;";
+    busHint.textContent = "Zoom in (level 15+) to show all 7,465 Nottinghamshire bus stops";
+    document.getElementById("stop-pills").after(busHint);
+
+    function drawVisibleBusStops() {
+      allBusLayer.clearLayers();
+      const z = map.getZoom();
+      if (z < 15) {
+        busHint.textContent = `Zoom in to level 15+ to load all 7,465 bus stops (currently zoom ${z})`;
+        return;
+      }
+      const bounds = map.getBounds();
+      const existingAtcos = new Set(STOPS.map(s => s.atco));
+      let shown = 0;
+
+      for (const [atco, name, lat, lon, loc] of allBusStops) {
+        if (existingAtcos.has(atco)) continue;
+        if (!bounds.contains([lat, lon])) continue;
+        shown++;
+
+        const m = L.circleMarker([lat, lon], {
+          renderer: canvasRenderer,
+          radius: 4.5,
+          fillColor: "#38bdf8",
+          color: "#0f172a",
+          weight: 1,
+          fillOpacity: 0.78
+        }).addTo(allBusLayer);
+
+        m.bindTooltip(`${name} (${atco})`, { direction: "top" });
+        m.on("click", () => {
+          const tempStop = {
+            id: atco,
+            name,
+            atco,
+            type: "bus",
+            note: loc ? `Bus Stop · ${loc}` : "Bus Stop",
+            lat,
+            lon,
+            url: `https://www.nctx.co.uk/stops/${atco}`
+          };
+          activeStop = tempStop;
+          activeDir = "both";
+          document.querySelectorAll(".stop-pill").forEach(el => el.classList.remove("active"));
+          document.getElementById("dir-bar").classList.remove("show");
+          document.getElementById("board-title").textContent = tempStop.name;
+          document.getElementById("board-sub").textContent = `${tempStop.atco} · ${tempStop.note}`;
+          document.getElementById("external-link").href = tempStop.url;
+          const badge = document.getElementById("board-badge");
+          badge.textContent = "Live";
+          badge.className = "badge badge-live";
+          fetchDepartures(tempStop);
+        });
+      }
+      busHint.textContent = `Showing ${shown} bus stops in view`;
+    }
+
+    fetch("bus-stops.json")
+      .then(r => r.json())
+      .then(data => {
+        allBusStops = data;
+        drawVisibleBusStops();
+      })
+      .catch(err => {
+        console.warn("Could not load bus-stops.json:", err);
+        busHint.textContent = "Upload bus-stops.json next to buses.html to enable all 7,465 bus stops";
+      });
+
+    map.on("moveend zoomend", drawVisibleBusStops);
+    
     const featuredMarkers = STOPS.filter(s => s.pill).map(s => markers[s.id]);
     const group = L.featureGroup(featuredMarkers);
     map.fitBounds(group.getBounds().pad(0.25));
