@@ -199,7 +199,7 @@
 
     <div class="header">
       <h1>Fuel <span>Prices</span></h1>
-      <p>UK Fuel Finder CSV · Tap a preset, use GPS, or click anywhere on the map to search nearby forecourts</p>
+      <p>Live UK Fuel Finder API · Tap a preset, use GPS, or click anywhere on the map to search nearby forecourts</p>
     </div>
 
     <div class="controls">
@@ -255,26 +255,25 @@
       <div class="board">
         <div class="board-header">
           <h2 id="board-title">Beeston — E10 Petrol</h2>
-          <span id="board-count" style="font-size: 0.82rem; color: var(--text-muted);">Loading CSV...</span>
+          <span id="board-count" style="font-size: 0.82rem; color: var(--text-muted);">Loading...</span>
         </div>
         <div class="board-list" id="station-list">
-          <div class="empty-state">Loading fuel-prices.csv...</div>
+          <div class="empty-state">Fetching live fuel prices...</div>
         </div>
       </div>
     </div>
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://unpkg.com/papaparse@5.4.1/papaparse.min.js"></script>
   <script>
-    const CSV_PATH = "fuel-prices.csv";
+    const FUEL_PROXY_URL = "https://fuel-proxy.alfie-hawkes2006.workers.dev";
 
     let currentArea = { name: "Beeston", lat: 52.9278, lon: -1.2145 };
     let currentGrade = "E10";
     let currentGradeLabel = "E10 Petrol";
     let currentRadius = 5;
     let currentSort = "price";
-    let allStations = [];
+    let cachedStations = [];
     const stationMarkers = {};
 
     const map = L.map("map", { zoomControl: true }).setView([currentArea.lat, currentArea.lon], 12);
@@ -290,14 +289,14 @@
     map.on("click", e => {
       document.querySelectorAll("#area-pills .pill").forEach(p => p.classList.remove("active"));
       currentArea = { name: "Map Pin", lat: e.latlng.lat, lon: e.latlng.lng };
-      renderStations(false);
+      loadFuel(false);
     });
 
     function selectArea(name, lat, lon, btn) {
       document.querySelectorAll("#area-pills .pill").forEach(p => p.classList.remove("active"));
       if (btn) btn.classList.add("active");
       currentArea = { name, lat, lon };
-      renderStations(true);
+      loadFuel(true);
     }
 
     function selectGrade(grade, label, btn) {
@@ -312,7 +311,7 @@
       document.querySelectorAll("#radius-pills .pill").forEach(p => p.classList.remove("active"));
       if (btn) btn.classList.add("active");
       currentRadius = miles;
-      renderStations(true);
+      loadFuel(true);
     }
 
     function selectSort(mode, btn) {
@@ -347,23 +346,6 @@
       return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
-    function parseBool(v) {
-      return String(v || "").trim().toLowerCase() === "true";
-    }
-
-    function parsePrice(v) {
-      const n = parseFloat(v);
-      return Number.isFinite(n) && n > 0 ? n : null;
-    }
-
-    function formatAddress(row) {
-      return [
-        row["forecourts.location.address_line_1"],
-        row["forecourts.location.city"],
-        row["forecourts.location.postcode"]
-      ].map(s => (s || "").trim()).filter(Boolean).join(", ");
-    }
-
     function focusStation(id, lat, lon) {
       map.setView([lat, lon], 15, { animate: true });
       const marker = stationMarkers[id];
@@ -377,7 +359,7 @@
         ["B7S Diesel", s.prices.B7S],
         ["B7P Premium", s.prices.B7P]
       ]
-        .filter(([, p]) => p !== null)
+        .filter(([, p]) => typeof p === "number" && p > 0)
         .map(([label, p]) => `<div><span style="color:#94a3b8;">${label}:</span> <strong>${p.toFixed(1)}p</strong></div>`)
         .join("");
 
@@ -390,48 +372,23 @@
       `;
     }
 
-    function loadCSV() {
+    async function loadFuel(fitMap = true) {
       const listEl = document.getElementById("station-list");
-      Papa.parse(CSV_PATH, {
-        download: true,
-        header: true,
-        skipEmptyLines: true,
-        complete: results => {
-          allStations = results.data
-            .filter(r => !parseBool(r["forecourts.temporary_closure"]) && !parseBool(r["forecourts.permanent_closure"]))
-            .map((r, idx) => {
-              const lat = parseFloat(r["forecourts.location.latitude"]);
-              const lon = parseFloat(r["forecourts.location.longitude"]);
-              if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+      document.getElementById("board-title").textContent = `${currentArea.name} — ${currentGradeLabel}`;
+      document.getElementById("board-count").textContent = "Fetching...";
+      listEl.innerHTML = `<div class="empty-state">Fetching live forecourts within ${currentRadius} mi...</div>`;
 
-              const brand = (r["forecourts.brand_name"] || "").trim();
-              const trading = (r["forecourts.trading_name"] || "").trim();
-
-              return {
-                id: r["forecourts.node_id"] || `st-${idx}`,
-                name: brand || trading || "Fuel Station",
-                address: formatAddress(r),
-                lat,
-                lon,
-                is24h: parseBool(r["forecourts.amenities.twenty_four_hour_fuel"]),
-                isSupermarket: parseBool(r["forecourts.is_supermarket_service_station"]),
-                isMotorway: parseBool(r["forecourts.is_motorway_service_station"]),
-                prices: {
-                  E10: parsePrice(r["forecourts.fuel_price.E10"]),
-                  E5: parsePrice(r["forecourts.fuel_price.E5"]),
-                  B7S: parsePrice(r["forecourts.fuel_price.B7S"]),
-                  B7P: parsePrice(r["forecourts.fuel_price.B7P"])
-                }
-              };
-            })
-            .filter(Boolean);
-
-          renderStations(true);
-        },
-        error: err => {
-          listEl.innerHTML = `<div class="empty-state" style="color: var(--danger);">Could not load <code>${CSV_PATH}</code> (${err.message}). Make sure it is uploaded next to <code>fuel.html</code>.</div>`;
-        }
-      });
+      try {
+        const res = await fetch(`${FUEL_PROXY_URL}?lat=${currentArea.lat}&lon=${currentArea.lon}&radius=${currentRadius}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+        cachedStations = Array.isArray(data) ? data : [];
+        renderStations(fitMap);
+      } catch (err) {
+        listEl.innerHTML = `<div class="empty-state" style="color: var(--danger);">Could not load live fuel prices (${err.message}).</div>`;
+        document.getElementById("board-count").textContent = "Error";
+      }
     }
 
     function renderStations(fitMap = false) {
@@ -442,7 +399,6 @@
       markerLayer.clearLayers();
       Object.keys(stationMarkers).forEach(k => delete stationMarkers[k]);
 
-      // Draw centre marker & radius circle
       const circle = L.circle([currentArea.lat, currentArea.lon], {
         radius: currentRadius * 1609.34,
         color: "#38bdf8",
@@ -464,12 +420,10 @@
         map.fitBounds(circle.getBounds(), { padding: [20, 20] });
       }
 
-      if (allStations.length === 0) return;
-
-      const nearby = allStations
+      const nearby = cachedStations
         .map(s => {
-          const price = s.prices[currentGrade];
-          if (price === null) return null;
+          const price = s.prices ? s.prices[currentGrade] : null;
+          if (typeof price !== "number" || price <= 0) return null;
           const dist = distMiles(currentArea.lat, currentArea.lon, s.lat, s.lon);
           if (dist > currentRadius) return null;
           return { ...s, price, dist };
@@ -488,7 +442,6 @@
         return;
       }
 
-      // Summary stats
       const cheapest = nearby.reduce((a, b) => a.price <= b.price ? a : b);
       const nearest = nearby.reduce((a, b) => a.dist <= b.dist ? a : b);
       const avg = nearby.reduce((sum, s) => sum + s.price, 0) / nearby.length;
@@ -548,8 +501,7 @@
       }).join("");
     }
 
-    loadCSV();
+    loadFuel(true);
   </script>
 </body>
 </html>
-
