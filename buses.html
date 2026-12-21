@@ -116,14 +116,51 @@
       border-radius: 6px;
       text-transform: uppercase;
       letter-spacing: 0.04em;
+      white-space: nowrap;
     }
     .badge-live { background: rgba(16, 185, 129, 0.18); color: var(--success); }
     .badge-sched { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; }
 
+    .dir-bar {
+      display: none;
+      gap: 0.45rem;
+      padding: 0.65rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.4);
+    }
+    .dir-bar.show { display: flex; flex-wrap: wrap; }
+    .dir-btn {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 0.28rem 0.7rem;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .dir-btn:hover, .dir-btn.active {
+      border-color: var(--tram);
+      background: rgba(168, 85, 247, 0.18);
+      color: #d8b4fe;
+    }
+
+    .dir-heading {
+      padding: 0.45rem 1.25rem;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #d8b4fe;
+      background: rgba(168, 85, 247, 0.08);
+      border-bottom: 1px solid var(--border);
+    }
+
     .dep-row {
       display: flex;
       align-items: center;
-      padding: 0.9rem 1.25rem;
+      padding: 0.85rem 1.25rem;
       border-bottom: 1px solid var(--border);
       gap: 0.9rem;
     }
@@ -142,7 +179,7 @@
       background: rgba(168, 85, 247, 0.2);
       color: #d8b4fe;
     }
-    .dep-dest { flex: 1; font-size: 0.98rem; font-weight: 500; }
+    .dep-dest { flex: 1; font-size: 0.96rem; font-weight: 500; }
     .dep-time { font-weight: 700; color: var(--success); font-size: 0.95rem; white-space: nowrap; }
     .dep-time.sched { color: var(--text-muted); }
 
@@ -170,7 +207,7 @@
 
     <div class="header">
       <h1>Buses & <span>Trams</span></h1>
-      <p>Nottingham City Transport (NCTX) live departures & NET tram stops · Tap a marker or quick-select button</p>
+      <p>Nottingham City Transport (NCTX) live departures & NET tram stops (both directions) · Tap a marker or quick-select button</p>
     </div>
 
     <div class="layout">
@@ -186,6 +223,11 @@
             <div class="board-sub" id="board-sub">Click any stop pin on the map</div>
           </div>
           <span id="board-badge" class="badge badge-live">Live</span>
+        </div>
+        <div class="dir-bar" id="dir-bar">
+          <button class="dir-btn active" id="dir-both" onclick="setDirection('both')">Both Platforms</button>
+          <button class="dir-btn" id="dir-p1" onclick="setDirection('p1')">Platform 1</button>
+          <button class="dir-btn" id="dir-p2" onclick="setDirection('p2')">Platform 2</button>
         </div>
         <div id="departures">
           <div class="empty-state">Loading departures...</div>
@@ -249,7 +291,7 @@
         pill: true
       },
 
-      // Featured Tram Stops (with 9400ZZNO... ATCO codes for scheduled lookups)
+      // Featured Tram Stops (single-platform pins)
       {
         id: "TRAM-UON-NE",
         name: "UoN Tram (NE-bound)",
@@ -295,55 +337,55 @@
         pill: true
       },
 
-      // Remaining 48 NET Tram Stops (from multiplestops.csv)
-      { id: "TRAM-BCL", name: "Bramcote Lane (Sandby Court)", atco: "3300ZZNOBCL0", type: "tram", note: "NET Tram · Chilwell", lat: 52.921582, lon: -1.236225, url: "https://www.traveline.info/stops/3300ZZNOBCL0" },
-      { id: "TRAM-BEE", name: "Beeston Centre Interchange", atco: "3300ZZNOBEE0", type: "tram", note: "NET Tram · Beeston", lat: 52.925362, lon: -1.214777, url: "https://www.traveline.info/stops/3300ZZNOBEE0" },
-      { id: "TRAM-BTH", name: "Butler's Hill", atco: "3300ZZNOBTH0", type: "tram", note: "NET Tram · Butlers Hill", lat: 53.029045, lon: -1.188784, url: "https://www.traveline.info/stops/3300ZZNOBTH0" },
-      { id: "TRAM-CAT", name: "Cator Lane", atco: "3300ZZNOCAT0", type: "tram", note: "NET Tram · Chilwell", lat: 52.922625, lon: -1.231450, url: "https://www.traveline.info/stops/3300ZZNOCAT0" },
-      { id: "TRAM-CHL", name: "Chilwell Road", atco: "3300ZZNOCHL0", type: "tram", note: "NET Tram · Chilwell", lat: 52.922719, lon: -1.220200, url: "https://www.traveline.info/stops/3300ZZNOCHL0" },
-      { id: "TRAM-ESK", name: "Eskdale Drive", atco: "3300ZZNOESK0", type: "tram", note: "NET Tram · Chilwell", lat: 52.920350, lon: -1.243113, url: "https://www.traveline.info/stops/3300ZZNOESK0" },
-      { id: "TRAM-HIG", name: "High Road - Central College", atco: "3300ZZNOHIG0", type: "tram", note: "NET Tram · Chilwell", lat: 52.921304, lon: -1.223270, url: "https://www.traveline.info/stops/3300ZZNOHIG0" },
-      { id: "TRAM-HKL", name: "Hucknall", atco: "3300ZZNOHKL0", type: "tram", note: "NET Tram · Hucknall", lat: 53.038601, lon: -1.196166, url: "https://www.traveline.info/stops/3300ZZNOHKL0" },
-      { id: "TRAM-INH", name: "Inham Road", atco: "3300ZZNOINH0", type: "tram", note: "NET Tram · Chilwell", lat: 52.919579, lon: -1.251453, url: "https://www.traveline.info/stops/3300ZZNOINH0" },
-      { id: "TRAM-MID", name: "Middle Street", atco: "3300ZZNOMID0", type: "tram", note: "NET Tram · Beeston", lat: 52.927872, lon: -1.209059, url: "https://www.traveline.info/stops/3300ZZNOMID0" },
-      { id: "TRAM-TOT", name: "Toton Lane Park & Ride", atco: "3300ZZNOTOT0", type: "tram", note: "NET Tram · Toton", lat: 52.918453, lon: -1.262356, url: "https://www.traveline.info/stops/3300ZZNOTOT0" },
-      { id: "TRAM-BCF", name: "Beaconsfield Street", atco: "3390ZZNOBCF0", type: "tram", note: "NET Tram · Forest Fields", lat: 52.970081, lon: -1.170397, url: "https://www.traveline.info/stops/3390ZZNOBCF0" },
-      { id: "TRAM-BFD", name: "Basford", atco: "3390ZZNOBFD0", type: "tram", note: "NET Tram · Basford", lat: 52.981656, lon: -1.178352, url: "https://www.traveline.info/stops/3390ZZNOBFD0" },
-      { id: "TRAM-BWF", name: "Bulwell Forest", atco: "3390ZZNOBWF0", type: "tram", note: "NET Tram · Bulwell Forest", lat: 53.005583, lon: -1.190275, url: "https://www.traveline.info/stops/3390ZZNOBWF0" },
-      { id: "TRAM-BWL", name: "Bulwell", atco: "3390ZZNOBWL0", type: "tram", note: "NET Tram · Bulwell", lat: 52.999661, lon: -1.195765, url: "https://www.traveline.info/stops/3390ZZNOBWL0" },
-      { id: "TRAM-CDH", name: "Cinderhill", atco: "3390ZZNOCDH0", type: "tram", note: "NET Tram · Cinderhill", lat: 52.988996, lon: -1.200664, url: "https://www.traveline.info/stops/3390ZZNOCDH0" },
-      { id: "TRAM-CLC", name: "Clifton Centre", atco: "3390ZZNOCLC0", type: "tram", note: "NET Tram · Clifton", lat: 52.903742, lon: -1.176958, url: "https://www.traveline.info/stops/3390ZZNOCLC0" },
-      { id: "TRAM-CLS", name: "Clifton South Park & Ride", atco: "3390ZZNOCLS", type: "tram", note: "NET Tram · Clifton", lat: 52.896219, lon: -1.193566, url: "https://www.traveline.info/stops/3390ZZNOCLS" },
-      { id: "TRAM-COM", name: "Ruddington Lane / Compton Acres", atco: "3390ZZNOCOM0", type: "tram", note: "NET Tram · Silverdale", lat: 52.919091, lon: -1.157557, url: "https://www.traveline.info/stops/3390ZZNOCOM0" },
-      { id: "TRAM-DVL", name: "David Lane", atco: "3390ZZNODVL0", type: "tram", note: "NET Tram · Basford", lat: 52.984932, lon: -1.182089, url: "https://www.traveline.info/stops/3390ZZNODVL0" },
-      { id: "TRAM-GRE", name: "Gregory Street", atco: "3390ZZNOGRE0", type: "tram", note: "NET Tram · Lenton", lat: 52.943895, lon: -1.177044, url: "https://www.traveline.info/stops/3390ZZNOGRE0" },
-      { id: "TRAM-HBV", name: "Highbury Vale", atco: "3390ZZNOHBV0", type: "tram", note: "NET Tram · Highbury Vale", lat: 52.989713, lon: -1.190114, url: "https://www.traveline.info/stops/3390ZZNOHBV0" },
-      { id: "TRAM-HGM", name: "Hyson Green Market", atco: "3390ZZNOHGM0", type: "tram", note: "NET Tram · Hyson Green", lat: 52.966301, lon: -1.171035, url: "https://www.traveline.info/stops/3390ZZNOHGM0" },
-      { id: "TRAM-HOL", name: "Holy Trinity", atco: "3390ZZNOHOL0", type: "tram", note: "NET Tram · Clifton", lat: 52.897038, lon: -1.181262, url: "https://www.traveline.info/stops/3390ZZNOHOL0" },
-      { id: "TRAM-HSC", name: "High School", atco: "3390ZZNOHSC0", type: "tram", note: "NET Tram · Arboretum", lat: 52.962395, lon: -1.161522, url: "https://www.traveline.info/stops/3390ZZNOHSC0" },
-      { id: "TRAM-LCM", name: "Lace Market", atco: "3390ZZNOLCM0", type: "tram", note: "NET Tram · Nottingham", lat: 52.952963, lon: -1.145487, url: "https://www.traveline.info/stops/3390ZZNOLCM0" },
-      { id: "TRAM-MDE", name: "Meadows Embankment", atco: "3390ZZNOMDE0", type: "tram", note: "NET Tram · Meadows", lat: 52.939079, lon: -1.153687, url: "https://www.traveline.info/stops/3390ZZNOMDE0" },
-      { id: "TRAM-MDW", name: "Meadows Way West", atco: "3390ZZNOMDW0", type: "tram", note: "NET Tram · Meadows", lat: 52.943402, lon: -1.156695, url: "https://www.traveline.info/stops/3390ZZNOMDW0" },
-      { id: "TRAM-MLS", name: "Station Street (Nottingham Station)", atco: "3390ZZNOMLS0", type: "tram", note: "NET Tram · Nottingham", lat: 52.947617, lon: -1.145227, url: "https://www.traveline.info/stops/3390ZZNOMLS0" },
-      { id: "TRAM-MRB", name: "Moor Bridge", atco: "3390ZZNOMRB0", type: "tram", note: "NET Tram · Moor Bridge", lat: 53.014578, lon: -1.186999, url: "https://www.traveline.info/stops/3390ZZNOMRB0" },
-      { id: "TRAM-NGT", name: "NG2", atco: "3390ZZNONGT0", type: "tram", note: "NET Tram · Lenton Lane Industrial Estate", lat: 52.941866, lon: -1.165222, url: "https://www.traveline.info/stops/3390ZZNONGT0" },
-      { id: "TRAM-NLE", name: "Noel Street", atco: "3390ZZNONLE0", type: "tram", note: "NET Tram · Hyson Green", lat: 52.967336, lon: -1.168707, url: "https://www.traveline.info/stops/3390ZZNONLE0" },
-      { id: "TRAM-NOT", name: "Nottingham Station", atco: "3390ZZNONOT0", type: "tram", note: "NET Tram · Nottingham", lat: 52.946874, lon: -1.145659, url: "https://www.traveline.info/stops/3390ZZNONOT0" },
-      { id: "TRAM-NTU", name: "NTU", atco: "3390ZZNONTU0", type: "tram", note: "NET Tram · Nottingham Trent University in City Centre", lat: 52.957908, lon: -1.154984, url: "https://www.traveline.info/stops/3390ZZNONTU0" },
-      { id: "TRAM-OMS", name: "Old Market Square", atco: "3390ZZNOOMS0", type: "tram", note: "NET Tram · Nottingham", lat: 52.953096, lon: -1.150136, url: "https://www.traveline.info/stops/3390ZZNOOMS0" },
-      { id: "TRAM-PHP", name: "Phoenix Park", atco: "3390ZZNOPHP0", type: "tram", note: "NET Tram · Phoenix Park", lat: 52.988904, lon: -1.207026, url: "https://www.traveline.info/stops/3390ZZNOPHP0" },
-      { id: "TRAM-QMC", name: "Queens Medical Centre", atco: "3390ZZNOQMC0", type: "tram", note: "NET Tram · Queens Medical Centre", lat: 52.942552, lon: -1.183714, url: "https://www.traveline.info/stops/3390ZZNOQMC0" },
-      { id: "TRAM-QWK", name: "Queens Walk", atco: "3390ZZNOQWK0", type: "tram", note: "NET Tram · Meadows", lat: 52.942777, lon: -1.150394, url: "https://www.traveline.info/stops/3390ZZNOQWK0" },
-      { id: "TRAM-RDF", name: "Radford Road", atco: "3390ZZNORDF0", type: "tram", note: "NET Tram · Forest Fields", lat: 52.969836, lon: -1.173946, url: "https://www.traveline.info/stops/3390ZZNORDF0" },
-      { id: "TRAM-RIV", name: "Rivergreen", atco: "3390ZZNORIV0", type: "tram", note: "NET Tram · Clifton", lat: 52.906900, lon: -1.174764, url: "https://www.traveline.info/stops/3390ZZNORIV0" },
-      { id: "TRAM-RYC", name: "Royal Centre", atco: "3390ZZNORYC0", type: "tram", note: "NET Tram · Nottingham", lat: 52.955239, lon: -1.151969, url: "https://www.traveline.info/stops/3390ZZNORYC0" },
-      { id: "TRAM-SCD", name: "Southchurch Drive North", atco: "3390ZZNOSCD0", type: "tram", note: "NET Tram · Clifton", lat: 52.910749, lon: -1.170416, url: "https://www.traveline.info/stops/3390ZZNOSCD0" },
-      { id: "TRAM-SHN", name: "Shipstone Street", atco: "3390ZZNOSHN0", type: "tram", note: "NET Tram · Radford", lat: 52.971559, lon: -1.173481, url: "https://www.traveline.info/stops/3390ZZNOSHN0" },
-      { id: "TRAM-SUM", name: "Summerwood Lane", atco: "3390ZZNOSUM0", type: "tram", note: "NET Tram · Clifton", lat: 52.896976, lon: -1.187916, url: "https://www.traveline.info/stops/3390ZZNOSUM0" },
-      { id: "TRAM-TFR", name: "The Forest P&R", atco: "3390ZZNOTFR0", type: "tram", note: "NET Tram · The Forest", lat: 52.965393, lon: -1.167218, url: "https://www.traveline.info/stops/3390ZZNOTFR0" },
-      { id: "TRAM-WFL", name: "Wilford Lane", atco: "3390ZZNOWFL0", type: "tram", note: "NET Tram · Wilford", lat: 52.925926, lon: -1.156165, url: "https://www.traveline.info/stops/3390ZZNOWFL0" },
-      { id: "TRAM-WFV", name: "Wilford Village", atco: "3390ZZNOWFV0", type: "tram", note: "NET Tram · Wilford", lat: 52.935744, lon: -1.155676, url: "https://www.traveline.info/stops/3390ZZNOWFV0" },
-      { id: "TRAM-WKS", name: "Wilkinson Street", atco: "3390ZZNOWKS0", type: "tram", note: "NET Tram · Basford", lat: 52.971878, lon: -1.177964, url: "https://www.traveline.info/stops/3390ZZNOWKS0" }
+      // Remaining 48 NET Tram Stops (both platforms: 9400ZZNO...1 & 9400ZZNO...2)
+      { id: "TRAM-BCL", name: "Bramcote Lane (Sandby Court)", atco: "9400ZZNOBCL1", atco2: "9400ZZNOBCL2", type: "tram", note: "NET Tram · Chilwell", lat: 52.921582, lon: -1.236225, url: "https://www.traveline.info/stops/9400ZZNOBCL1" },
+      { id: "TRAM-BEE", name: "Beeston Centre", atco: "9400ZZNOBEE1", atco2: "9400ZZNOBEE2", type: "tram", note: "NET Tram · Beeston", lat: 52.925362, lon: -1.214777, url: "https://www.traveline.info/stops/9400ZZNOBEE1" },
+      { id: "TRAM-BTH", name: "Butler's Hill", atco: "9400ZZNOBTH1", atco2: "9400ZZNOBTH2", type: "tram", note: "NET Tram · Butlers Hill", lat: 53.029045, lon: -1.188784, url: "https://www.traveline.info/stops/9400ZZNOBTH1" },
+      { id: "TRAM-CAT", name: "Cator Lane", atco: "9400ZZNOCAT1", atco2: "9400ZZNOCAT2", type: "tram", note: "NET Tram · Chilwell", lat: 52.922625, lon: -1.231450, url: "https://www.traveline.info/stops/9400ZZNOCAT1" },
+      { id: "TRAM-CHL", name: "Chilwell Road", atco: "9400ZZNOCHL1", atco2: "9400ZZNOCHL2", type: "tram", note: "NET Tram · Chilwell", lat: 52.922719, lon: -1.220200, url: "https://www.traveline.info/stops/9400ZZNOCHL1" },
+      { id: "TRAM-ESK", name: "Eskdale Drive", atco: "9400ZZNOESK1", atco2: "9400ZZNOESK2", type: "tram", note: "NET Tram · Chilwell", lat: 52.920350, lon: -1.243113, url: "https://www.traveline.info/stops/9400ZZNOESK1" },
+      { id: "TRAM-HIG", name: "High Road - Central College", atco: "9400ZZNOHIG1", atco2: "9400ZZNOHIG2", type: "tram", note: "NET Tram · Chilwell", lat: 52.921304, lon: -1.223270, url: "https://www.traveline.info/stops/9400ZZNOHIG1" },
+      { id: "TRAM-HKL", name: "Hucknall", atco: "9400ZZNOHKL1", atco2: "9400ZZNOHKL2", type: "tram", note: "NET Tram · Hucknall", lat: 53.038601, lon: -1.196166, url: "https://www.traveline.info/stops/9400ZZNOHKL1" },
+      { id: "TRAM-INH", name: "Inham Road", atco: "9400ZZNOINH1", atco2: "9400ZZNOINH2", type: "tram", note: "NET Tram · Chilwell", lat: 52.919579, lon: -1.251453, url: "https://www.traveline.info/stops/9400ZZNOINH1" },
+      { id: "TRAM-MID", name: "Middle Street", atco: "9400ZZNOMID1", atco2: "9400ZZNOMID2", type: "tram", note: "NET Tram · Beeston", lat: 52.927872, lon: -1.209059, url: "https://www.traveline.info/stops/9400ZZNOMID1" },
+      { id: "TRAM-TOT", name: "Toton Lane P&R", atco: "9400ZZNOTOT1", atco2: "9400ZZNOTOT2", type: "tram", note: "NET Tram · Toton", lat: 52.918453, lon: -1.262356, url: "https://www.traveline.info/stops/9400ZZNOTOT1" },
+      { id: "TRAM-BCF", name: "Beaconsfield Street", atco: "9400ZZNOBCF1", atco2: "9400ZZNOBCF2", type: "tram", note: "NET Tram · Forest Fields", lat: 52.970081, lon: -1.170397, url: "https://www.traveline.info/stops/9400ZZNOBCF1" },
+      { id: "TRAM-BFD", name: "Basford", atco: "9400ZZNOBFD1", atco2: "9400ZZNOBFD2", type: "tram", note: "NET Tram · Basford", lat: 52.981656, lon: -1.178352, url: "https://www.traveline.info/stops/9400ZZNOBFD1" },
+      { id: "TRAM-BWF", name: "Bulwell Forest", atco: "9400ZZNOBWF1", atco2: "9400ZZNOBWF2", type: "tram", note: "NET Tram · Bulwell Forest", lat: 53.005583, lon: -1.190275, url: "https://www.traveline.info/stops/9400ZZNOBWF1" },
+      { id: "TRAM-BWL", name: "Bulwell", atco: "9400ZZNOBWL1", atco2: "9400ZZNOBWL2", type: "tram", note: "NET Tram · Bulwell", lat: 52.999661, lon: -1.195765, url: "https://www.traveline.info/stops/9400ZZNOBWL1" },
+      { id: "TRAM-CDH", name: "Cinderhill", atco: "9400ZZNOCDH1", atco2: "9400ZZNOCDH2", type: "tram", note: "NET Tram · Cinderhill", lat: 52.988996, lon: -1.200664, url: "https://www.traveline.info/stops/9400ZZNOCDH1" },
+      { id: "TRAM-CLC", name: "Clifton Centre", atco: "9400ZZNOCLC1", atco2: "9400ZZNOCLC2", type: "tram", note: "NET Tram · Clifton", lat: 52.903742, lon: -1.176958, url: "https://www.traveline.info/stops/9400ZZNOCLC1" },
+      { id: "TRAM-CLS", name: "Clifton South P&R", atco: "9400ZZNOCLS1", atco2: "9400ZZNOCLS2", type: "tram", note: "NET Tram · Clifton", lat: 52.896219, lon: -1.193566, url: "https://www.traveline.info/stops/9400ZZNOCLS1" },
+      { id: "TRAM-COM", name: "Ruddington Lane / Compton Acres", atco: "9400ZZNOCOM1", atco2: "9400ZZNOCOM2", type: "tram", note: "NET Tram · Silverdale", lat: 52.919091, lon: -1.157557, url: "https://www.traveline.info/stops/9400ZZNOCOM1" },
+      { id: "TRAM-DVL", name: "David Lane", atco: "9400ZZNODVL1", atco2: "9400ZZNODVL2", type: "tram", note: "NET Tram · Basford", lat: 52.984932, lon: -1.182089, url: "https://www.traveline.info/stops/9400ZZNODVL1" },
+      { id: "TRAM-GRE", name: "Gregory Street", atco: "9400ZZNOGRE1", atco2: "9400ZZNOGRE2", type: "tram", note: "NET Tram · Lenton", lat: 52.943895, lon: -1.177044, url: "https://www.traveline.info/stops/9400ZZNOGRE1" },
+      { id: "TRAM-HBV", name: "Highbury Vale", atco: "9400ZZNOHBV1", atco2: "9400ZZNOHBV2", type: "tram", note: "NET Tram · Highbury Vale", lat: 52.989713, lon: -1.190114, url: "https://www.traveline.info/stops/9400ZZNOHBV1" },
+      { id: "TRAM-HGM", name: "Hyson Green Market", atco: "9400ZZNOHGM1", atco2: "9400ZZNOHGM2", type: "tram", note: "NET Tram · Hyson Green", lat: 52.966301, lon: -1.171035, url: "https://www.traveline.info/stops/9400ZZNOHGM1" },
+      { id: "TRAM-HOL", name: "Holy Trinity", atco: "9400ZZNOHOL1", atco2: "9400ZZNOHOL2", type: "tram", note: "NET Tram · Clifton", lat: 52.897038, lon: -1.181262, url: "https://www.traveline.info/stops/9400ZZNOHOL1" },
+      { id: "TRAM-HSC", name: "High School", atco: "9400ZZNOHSC1", atco2: "9400ZZNOHSC2", type: "tram", note: "NET Tram · Arboretum", lat: 52.962395, lon: -1.161522, url: "https://www.traveline.info/stops/9400ZZNOHSC1" },
+      { id: "TRAM-LCM", name: "Lace Market", atco: "9400ZZNOLCM1", atco2: "9400ZZNOLCM2", type: "tram", note: "NET Tram · Nottingham", lat: 52.952963, lon: -1.145487, url: "https://www.traveline.info/stops/9400ZZNOLCM1" },
+      { id: "TRAM-MDE", name: "Meadows Embankment", atco: "9400ZZNOMDE1", atco2: "9400ZZNOMDE2", type: "tram", note: "NET Tram · Meadows", lat: 52.939079, lon: -1.153687, url: "https://www.traveline.info/stops/9400ZZNOMDE1" },
+      { id: "TRAM-MDW", name: "Meadows Way West", atco: "9400ZZNOMDW1", atco2: "9400ZZNOMDW2", type: "tram", note: "NET Tram · Meadows", lat: 52.943402, lon: -1.156695, url: "https://www.traveline.info/stops/9400ZZNOMDW1" },
+      { id: "TRAM-MLS", name: "Station Street (Nottingham Station)", atco: "9400ZZNOMLS1", atco2: "9400ZZNOMLS2", type: "tram", note: "NET Tram · Nottingham", lat: 52.947617, lon: -1.145227, url: "https://www.traveline.info/stops/9400ZZNOMLS1" },
+      { id: "TRAM-MRB", name: "Moor Bridge", atco: "9400ZZNOMRB1", atco2: "9400ZZNOMRB2", type: "tram", note: "NET Tram · Moor Bridge", lat: 53.014578, lon: -1.186999, url: "https://www.traveline.info/stops/9400ZZNOMRB1" },
+      { id: "TRAM-NGT", name: "NG2", atco: "9400ZZNONGT1", atco2: "9400ZZNONGT2", type: "tram", note: "NET Tram · Lenton Lane Industrial Estate", lat: 52.941866, lon: -1.165222, url: "https://www.traveline.info/stops/9400ZZNONGT1" },
+      { id: "TRAM-NLE", name: "Noel Street", atco: "9400ZZNONLE1", atco2: "9400ZZNONLE2", type: "tram", note: "NET Tram · Hyson Green", lat: 52.967336, lon: -1.168707, url: "https://www.traveline.info/stops/9400ZZNONLE1" },
+      { id: "TRAM-NOT", name: "Nottingham Station", atco: "9400ZZNONOT1", atco2: "9400ZZNONOT2", type: "tram", note: "NET Tram · Nottingham", lat: 52.946874, lon: -1.145659, url: "https://www.traveline.info/stops/9400ZZNONOT1" },
+      { id: "TRAM-NTU", name: "NTU", atco: "9400ZZNONTU1", atco2: "9400ZZNONTU2", type: "tram", note: "NET Tram · Nottingham Trent University in City Centre", lat: 52.957908, lon: -1.154984, url: "https://www.traveline.info/stops/9400ZZNONTU1" },
+      { id: "TRAM-OMS", name: "Old Market Square", atco: "9400ZZNOOMS1", atco2: "9400ZZNOOMS2", type: "tram", note: "NET Tram · Nottingham", lat: 52.953096, lon: -1.150136, url: "https://www.traveline.info/stops/9400ZZNOOMS1" },
+      { id: "TRAM-PHP", name: "Phoenix Park", atco: "9400ZZNOPHP1", atco2: "9400ZZNOPHP2", type: "tram", note: "NET Tram · Phoenix Park", lat: 52.988904, lon: -1.207026, url: "https://www.traveline.info/stops/9400ZZNOPHP1" },
+      { id: "TRAM-QMC", name: "Queens Medical Centre", atco: "9400ZZNOQMC1", atco2: "9400ZZNOQMC2", type: "tram", note: "NET Tram · Queens Medical Centre", lat: 52.942552, lon: -1.183714, url: "https://www.traveline.info/stops/9400ZZNOQMC1" },
+      { id: "TRAM-QWK", name: "Queens Walk", atco: "9400ZZNOQWK1", atco2: "9400ZZNOQWK2", type: "tram", note: "NET Tram · Meadows", lat: 52.942777, lon: -1.150394, url: "https://www.traveline.info/stops/9400ZZNOQWK1" },
+      { id: "TRAM-RDF", name: "Radford Road", atco: "9400ZZNORDF1", atco2: "9400ZZNORDF2", type: "tram", note: "NET Tram · Forest Fields", lat: 52.969836, lon: -1.173946, url: "https://www.traveline.info/stops/9400ZZNORDF1" },
+      { id: "TRAM-RIV", name: "Rivergreen", atco: "9400ZZNORIV1", atco2: "9400ZZNORIV2", type: "tram", note: "NET Tram · Clifton", lat: 52.906900, lon: -1.174764, url: "https://www.traveline.info/stops/9400ZZNORIV1" },
+      { id: "TRAM-RYC", name: "Royal Centre", atco: "9400ZZNORYC1", atco2: "9400ZZNORYC2", type: "tram", note: "NET Tram · Nottingham", lat: 52.955239, lon: -1.151969, url: "https://www.traveline.info/stops/9400ZZNORYC1" },
+      { id: "TRAM-SCD", name: "Southchurch Drive North", atco: "9400ZZNOSCD1", atco2: "9400ZZNOSCD2", type: "tram", note: "NET Tram · Clifton", lat: 52.910749, lon: -1.170416, url: "https://www.traveline.info/stops/9400ZZNOSCD1" },
+      { id: "TRAM-SHN", name: "Shipstone Street", atco: "9400ZZNOSHN1", atco2: "9400ZZNOSHN2", type: "tram", note: "NET Tram · Radford", lat: 52.971559, lon: -1.173481, url: "https://www.traveline.info/stops/9400ZZNOSHN1" },
+      { id: "TRAM-SUM", name: "Summerwood Lane", atco: "9400ZZNOSUM1", atco2: "9400ZZNOSUM2", type: "tram", note: "NET Tram · Clifton", lat: 52.896976, lon: -1.187916, url: "https://www.traveline.info/stops/9400ZZNOSUM1" },
+      { id: "TRAM-TFR", name: "The Forest P&R", atco: "9400ZZNOTFR1", atco2: "9400ZZNOTFR2", type: "tram", note: "NET Tram · The Forest", lat: 52.965393, lon: -1.167218, url: "https://www.traveline.info/stops/9400ZZNOTFR1" },
+      { id: "TRAM-WFL", name: "Wilford Lane", atco: "9400ZZNOWFL1", atco2: "9400ZZNOWFL2", type: "tram", note: "NET Tram · Wilford", lat: 52.925926, lon: -1.156165, url: "https://www.traveline.info/stops/9400ZZNOWFL1" },
+      { id: "TRAM-WFV", name: "Wilford Village", atco: "9400ZZNOWFV1", atco2: "9400ZZNOWFV2", type: "tram", note: "NET Tram · Wilford", lat: 52.935744, lon: -1.155676, url: "https://www.traveline.info/stops/9400ZZNOWFV1" },
+      { id: "TRAM-WKS", name: "Wilkinson Street", atco: "9400ZZNOWKS1", atco2: "9400ZZNOWKS2", type: "tram", note: "NET Tram · Basford", lat: 52.971878, lon: -1.177964, url: "https://www.traveline.info/stops/9400ZZNOWKS1" }
     ];
 
     const LABELS = {
@@ -354,6 +396,9 @@
     };
 
     let activeStop = STOPS[0];
+    let activeDir = "both"; // "both" | "p1" | "p2"
+    let cachedP1 = [];
+    let cachedP2 = [];
     const markers = {};
 
     const map = L.map("map", { zoomControl: true }).setView([52.946, -1.175], 12);
@@ -389,22 +434,40 @@
       }
     });
 
+    function setDirection(dir) {
+      activeDir = dir;
+      document.querySelectorAll(".dir-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById(`dir-${dir}`).classList.add("active");
+      renderDepartures();
+    }
+
     function selectStop(id, pan = false) {
       const found = STOPS.find(s => s.id === id);
       if (!found) return;
       activeStop = found;
+      activeDir = "both";
 
       document.querySelectorAll(".stop-pill").forEach(el => el.classList.remove("active"));
       const pillEl = document.getElementById(`pill-${found.id}`);
       if (pillEl) pillEl.classList.add("active");
 
       document.getElementById("board-title").textContent = found.name;
-      document.getElementById("board-sub").textContent = `${found.atco ? found.atco + " · " : ""}${found.note}`;
+      const atcoLabel = found.atco2 ? `${found.atco} / ${found.atco2}` : found.atco;
+      document.getElementById("board-sub").textContent = `${atcoLabel} · ${found.note}`;
       document.getElementById("external-link").href = found.url;
+
+      const dirBar = document.getElementById("dir-bar");
+      if (found.atco2) {
+        dirBar.classList.add("show");
+        document.querySelectorAll(".dir-btn").forEach(b => b.classList.remove("active"));
+        document.getElementById("dir-both").classList.add("active");
+      } else {
+        dirBar.classList.remove("show");
+      }
 
       const badge = document.getElementById("board-badge");
       if (found.type === "tram") {
-        badge.textContent = found.atco ? "Scheduled" : "Tram Stop";
+        badge.textContent = "Scheduled";
         badge.className = "badge badge-sched";
       } else {
         badge.textContent = "Live";
@@ -418,38 +481,65 @@
       fetchDepartures(found);
     }
 
+    function buildRowsHtml(deps, isTram) {
+      if (!deps || deps.length === 0) {
+        return `<div class="empty-state" style="padding:1rem 1.25rem;">No upcoming departures listed.</div>`;
+      }
+      return deps.map(d => `
+        <div class="dep-row">
+          <div class="svc-badge ${isTram ? "tram" : ""}">${d.service}</div>
+          <div class="dep-dest">${d.destination}</div>
+          <div class="dep-time ${d.isLive ? "" : "sched"}">${d.expected}</div>
+        </div>
+      `).join("");
+    }
+
+    function renderDepartures() {
+      const container = document.getElementById("departures");
+      const isTram = activeStop.type === "tram";
+
+      if (!activeStop.atco2) {
+        container.innerHTML = buildRowsHtml(cachedP1, isTram);
+        return;
+      }
+
+      let html = "";
+      if (activeDir === "both" || activeDir === "p1") {
+        html += `<div class="dir-heading">Platform 1 · ${activeStop.atco}</div>`;
+        html += buildRowsHtml(cachedP1, isTram);
+      }
+      if (activeDir === "both" || activeDir === "p2") {
+        html += `<div class="dir-heading">Platform 2 · ${activeStop.atco2}</div>`;
+        html += buildRowsHtml(cachedP2, isTram);
+      }
+      container.innerHTML = html;
+    }
+
+    async function fetchOneAtco(atco) {
+      const res = await fetch(`${BUS_PROXY_URL}?atco=${encodeURIComponent(atco)}`);
+      if (!res.ok) return [];
+      const data = await res.json();
+      return data.departures || [];
+    }
+
     async function fetchDepartures(stop) {
       const container = document.getElementById("departures");
-
-      if (!stop.atco) {
-        container.innerHTML = `<div class="empty-state">Map pin added for <strong>${stop.name}</strong>.<br><br>Use <strong>Open official stop page →</strong> below for NET times.</div>`;
-        document.getElementById("last-updated").textContent = "Map view only";
-        return;
-      }
-
-      if (BUS_PROXY_URL.includes("YOUR_BUS_PROXY_URL")) {
-        container.innerHTML = `<div class="empty-state">Deploy your <strong>bus-proxy</strong> Cloudflare Worker and paste its URL into <code>BUS_PROXY_URL</code>.<br><br>You can still tap <strong>Open official stop page →</strong> below in the meantime.</div>`;
-        return;
-      }
+      container.innerHTML = `<div class="empty-state">Loading departures...</div>`;
 
       try {
-        const res = await fetch(`${BUS_PROXY_URL}?atco=${encodeURIComponent(stop.atco)}`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        const deps = data.departures || [];
-
-        if (deps.length === 0) {
-          container.innerHTML = `<div class="empty-state">No upcoming departures listed right now.</div>`;
+        if (stop.atco2) {
+          const [p1, p2] = await Promise.all([
+            fetchOneAtco(stop.atco),
+            fetchOneAtco(stop.atco2)
+          ]);
+          cachedP1 = p1;
+          cachedP2 = p2;
         } else {
-          container.innerHTML = deps.map(d => `
-            <div class="dep-row">
-              <div class="svc-badge ${stop.type === "tram" ? "tram" : ""}">${d.service}</div>
-              <div class="dep-dest">${d.destination}</div>
-              <div class="dep-time ${d.isLive ? "" : "sched"}">${d.expected}</div>
-            </div>
-          `).join("");
+          cachedP1 = await fetchOneAtco(stop.atco);
+          cachedP2 = [];
         }
 
+        renderDepartures();
         const now = new Date();
         document.getElementById("last-updated").textContent =
           `Updated ${now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
@@ -464,9 +554,7 @@
     map.fitBounds(group.getBounds().pad(0.25));
 
     selectStop(STOPS[0].id, false);
-    setInterval(() => {
-      if (activeStop.atco) fetchDepartures(activeStop);
-    }, 30000);
+    setInterval(() => fetchDepartures(activeStop), 30000);
   </script>
 </body>
 </html>
