@@ -394,7 +394,7 @@
     async function loadPlanes(fitMap = true) {
       document.getElementById("board-title").textContent = `${currentArea.name} — Live Traffic`;
       try {
-        const url = `https://api.adsb.lol/v2/point/${currentArea.lat.toFixed(4)}/${currentArea.lon.toFixed(4)}/${currentRadius}`;
+        const url = `https://planes-proxy.alfie-hawkes2006.workers.dev/?lat=${currentArea.lat.toFixed(4)}&lon=${currentArea.lon.toFixed(4)}&radius=${currentRadius}`;
         const res = await fetch(url);
         if (res.status === 429) throw new Error("Rate limit reached (try again later)");
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
