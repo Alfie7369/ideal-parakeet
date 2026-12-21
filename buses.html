@@ -285,6 +285,13 @@
       }
     ];
 
+    const LABELS = {
+      "TRAM-UON-NE": "UoN Tram NE",
+      "TRAM-UON-SW": "UoN Tram SW",
+      "TRAM-BLV-E": "Univ Blvd E",
+      "TRAM-BLV-W": "Univ Blvd W"
+    };
+
     let activeStop = STOPS[0];
     const markers = {};
 
@@ -314,7 +321,7 @@
       const btn = document.createElement("button");
       btn.className = `stop-pill ${stop.type === "tram" ? "tram" : ""}`;
       btn.id = `pill-${stop.id}`;
-      btn.textContent = stop.id === "TRAM-UON" ? "NET UoN Tram" : stop.id;
+      btn.textContent = LABELS[stop.id] || stop.id;
       btn.onclick = () => selectStop(stop.id, true);
       pillContainer.appendChild(btn);
     });
