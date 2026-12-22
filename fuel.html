@@ -217,7 +217,7 @@
 
     <div class="header">
       <h1>Fuel <span>Prices</span></h1>
-      <p>Live UK Fuel Finder API · Tap a preset, use GPS, or click anywhere on the map to search nearby forecourts</p>
+      <p id="data-source-note">Live UK Fuel Finder API (CSV fallback enabled) · Tap a preset, use GPS, or click anywhere on the map to search nearby forecourts</p>
     </div>
 
     <div class="controls">
@@ -298,6 +298,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     const FUEL_PROXY_URL = "https://fuel-proxy.alfie-hawkes2006.workers.dev";
+    const FUEL_CSV_URL = "fuel.csv";
 
     let currentArea = { name: "Beeston", lat: 52.9278, lon: -1.2145 };
     let currentGrade = "E10";
@@ -305,6 +306,7 @@
     let currentRadius = 5;
     let currentSort = "price";
     let cachedStations = [];
+    let cachedCsvStations = null;
     let ukExtremes = {};
     const stationMarkers = {};
 
@@ -433,23 +435,142 @@
       `;
     }
 
+    // --- CSV fallback helpers ---
+    function splitCsvLine(line) {
+      const out = [];
+      let cur = "";
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+          else inQuotes = !inQuotes;
+        } else if (ch === "," && !inQuotes) {
+          out.push(cur.trim());
+          cur = "";
+        } else {
+          cur += ch;
+        }
+      }
+      out.push(cur.trim());
+      return out;
+    }
+
+    function parsePrice(val) {
+      const n = parseFloat(val);
+      return Number.isFinite(n) && n > 0 ? n : null;
+    }
+
+    function parseFuelCsv(text) {
+      const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+      if (lines.length < 2) return [];
+      const headers = splitCsvLine(lines[0]).map(h => h.toLowerCase());
+      const idx = (...names) => {
+        for (const n of names) {
+          const i = headers.indexOf(n);
+          if (i !== -1) return i;
+        }
+        return -1;
+      };
+
+      const iId = idx("site_id", "node_id", "id");
+      const iBrand = idx("brand", "retailer");
+      const iName = idx("trading_name", "site_name", "name");
+      const iAddr = idx("address", "street", "address_line_1");
+      const iPost = idx("postcode", "post_code");
+      const iLat = idx("latitude", "lat");
+      const iLon = idx("longitude", "lon", "lng");
+      const iE10 = idx("e10", "e10_price", "price_e10");
+      const iE5 = idx("e5", "e5_price", "price_e5");
+      const iB7S = idx("b7s", "b7", "sdv", "diesel", "b7s_price", "price_b7s");
+      const iB7P = idx("b7p", "sdv_premium", "premium_diesel", "b7p_price", "price_b7p");
+
+      const stations = [];
+      for (let r = 1; r < lines.length; r++) {
+        const cols = splitCsvLine(lines[r]);
+        const lat = parseFloat(cols[iLat]);
+        const lon = parseFloat(cols[iLon]);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+
+        const name = (iName !== -1 && cols[iName]) || (iBrand !== -1 && cols[iBrand]) || "Fuel Station";
+        const addr = [iAddr !== -1 ? cols[iAddr] : "", iPost !== -1 ? cols[iPost] : ""].filter(Boolean).join(", ");
+        stations.push({
+          id: (iId !== -1 && cols[iId]) || `csv-${r}`,
+          name,
+          address: addr || "UK",
+          lat,
+          lon,
+          prices: {
+            E10: iE10 !== -1 ? parsePrice(cols[iE10]) : null,
+            E5: iE5 !== -1 ? parsePrice(cols[iE5]) : null,
+            B7S: iB7S !== -1 ? parsePrice(cols[iB7S]) : null,
+            B7P: iB7P !== -1 ? parsePrice(cols[iB7P]) : null
+          }
+        });
+      }
+      return stations;
+    }
+
+    function computeUkExtremes(stations) {
+      const extremes = {};
+      for (const grade of ["E10", "E5", "B7S", "B7P"]) {
+        let cheapest = null;
+        let mostExpensive = null;
+        for (const s of stations) {
+          const p = s.prices?.[grade];
+          if (typeof p !== "number" || p <= 0) continue;
+          if (!cheapest || p < cheapest.price) cheapest = { name: s.name, address: s.address, lat: s.lat, lon: s.lon, price: p };
+          if (!mostExpensive || p > mostExpensive.price) mostExpensive = { name: s.name, address: s.address, lat: s.lat, lon: s.lon, price: p };
+        }
+        extremes[grade] = { cheapest, mostExpensive };
+      }
+      return extremes;
+    }
+
     async function loadFuel(fitMap = true) {
       const listEl = document.getElementById("station-list");
+      const noteEl = document.getElementById("data-source-note");
       document.getElementById("board-title").textContent = `${currentArea.name} — ${currentGradeLabel}`;
       document.getElementById("board-count").textContent = "Fetching...";
       listEl.innerHTML = `<div class="empty-state">Fetching live forecourts within ${currentRadius} mi...</div>`;
 
+      // 1. Try live API first (with 6s timeout)
       try {
-        const res = await fetch(`${FUEL_PROXY_URL}?lat=${currentArea.lat}&lon=${currentArea.lon}&radius=${currentRadius}`);
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 6000);
+        const res = await fetch(`${FUEL_PROXY_URL}?lat=${currentArea.lat}&lon=${currentArea.lon}&radius=${currentRadius}`, {
+          signal: controller.signal
+        });
+        clearTimeout(timer);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         if (data.error) throw new Error(data.error);
+
         cachedStations = Array.isArray(data) ? data : (data.stations || []);
-        ukExtremes = data.ukExtremes || {};
+        ukExtremes = data.ukExtremes || computeUkExtremes(cachedStations);
+        noteEl.textContent = "Source: Live UK Fuel Finder API · Tap a preset, use GPS, or click anywhere on the map";
         renderUkExtremes();
         renderStations(fitMap);
-      } catch (err) {
-        listEl.innerHTML = `<div class="empty-state" style="color: var(--danger);">Could not load live fuel prices (${err.message}).</div>`;
+        return;
+      } catch (apiErr) {
+        console.warn("Fuel API unavailable, falling back to fuel.csv:", apiErr);
+      }
+
+      // 2. Fallback to static fuel.csv
+      try {
+        if (!cachedCsvStations) {
+          const csvRes = await fetch(FUEL_CSV_URL);
+          if (!csvRes.ok) throw new Error(`CSV HTTP ${csvRes.status}`);
+          const csvText = await csvRes.text();
+          cachedCsvStations = parseFuelCsv(csvText);
+        }
+        cachedStations = cachedCsvStations;
+        ukExtremes = computeUkExtremes(cachedStations);
+        noteEl.textContent = "Source: CSV Backup (API unavailable) · Tap a preset, use GPS, or click anywhere on the map";
+        renderUkExtremes();
+        renderStations(fitMap);
+      } catch (csvErr) {
+        listEl.innerHTML = `<div class="empty-state" style="color: var(--danger);">Could not load live fuel prices or CSV backup (${csvErr.message}).</div>`;
         document.getElementById("board-count").textContent = "Error";
       }
     }
