@@ -473,17 +473,21 @@
         return -1;
       };
 
-      const iId = idx("site_id", "node_id", "id");
-      const iBrand = idx("brand", "retailer");
-      const iName = idx("trading_name", "site_name", "name");
-      const iAddr = idx("address", "street", "address_line_1");
-      const iPost = idx("postcode", "post_code");
-      const iLat = idx("latitude", "lat");
-      const iLon = idx("longitude", "lon", "lng");
-      const iE10 = idx("e10", "e10_price", "price_e10");
-      const iE5 = idx("e5", "e5_price", "price_e5");
-      const iB7S = idx("b7s", "b7", "sdv", "diesel", "b7s_price", "price_b7s");
-      const iB7P = idx("b7p", "sdv_premium", "premium_diesel", "b7p_price", "price_b7p");
+      const iId = idx("forecourts.node_id", "site_id", "node_id", "id");
+      const iBrand = idx("forecourts.brand_name", "brand", "retailer");
+      const iName = idx("forecourts.trading_name", "trading_name", "site_name", "name");
+      const iAddr = idx("forecourts.location.address_line_1", "address", "street", "address_line_1");
+      const iCity = idx("forecourts.location.city", "city", "town");
+      const iPost = idx("forecourts.location.postcode", "postcode", "post_code");
+      const iLat = idx("forecourts.location.latitude", "latitude", "lat");
+      const iLon = idx("forecourts.location.longitude", "longitude", "lon", "lng");
+      const iE10 = idx("forecourts.fuel_price.e10", "e10", "e10_price", "price_e10");
+      const iE5 = idx("forecourts.fuel_price.e5", "e5", "e5_price", "price_e5");
+      const iB7S = idx("forecourts.fuel_price.b7s", "b7s", "b7", "sdv", "diesel", "b7s_price", "price_b7s");
+      const iB7P = idx("forecourts.fuel_price.b7p", "b7p", "sdv_premium", "premium_diesel", "b7p_price", "price_b7p");
+      const i24h = idx("forecourts.amenities.twenty_four_hour_fuel", "is_24h");
+      const iSuper = idx("forecourts.is_supermarket_service_station", "is_supermarket");
+      const iMotor = idx("forecourts.is_motorway_service_station", "is_motorway");
 
       const stations = [];
       for (let r = 1; r < lines.length; r++) {
@@ -493,13 +497,21 @@
         if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
 
         const name = (iName !== -1 && cols[iName]) || (iBrand !== -1 && cols[iBrand]) || "Fuel Station";
-        const addr = [iAddr !== -1 ? cols[iAddr] : "", iPost !== -1 ? cols[iPost] : ""].filter(Boolean).join(", ");
+        const addr = [
+          iAddr !== -1 ? cols[iAddr] : "",
+          iCity !== -1 ? cols[iCity] : "",
+          iPost !== -1 ? cols[iPost] : ""
+        ].filter(Boolean).join(", ");
+
         stations.push({
           id: (iId !== -1 && cols[iId]) || `csv-${r}`,
           name,
           address: addr || "UK",
           lat,
           lon,
+          is24h: i24h !== -1 && cols[i24h]?.toLowerCase() === "true",
+          isSupermarket: iSuper !== -1 && cols[iSuper]?.toLowerCase() === "true",
+          isMotorway: iMotor !== -1 && cols[iMotor]?.toLowerCase() === "true",
           prices: {
             E10: iE10 !== -1 ? parsePrice(cols[iE10]) : null,
             E5: iE5 !== -1 ? parsePrice(cols[iE5]) : null,
