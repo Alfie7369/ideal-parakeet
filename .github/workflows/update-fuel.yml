@@ -16,20 +16,7 @@ jobs:
 
       - name: Download Fuel Finder CSV
         run: |
-          HTTP_CODE=$(curl -sSL -D headers.txt \
-            -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" \
-            -H "Accept: text/csv,application/octet-stream,*/*;q=0.8" \
-            -H "Referer: https://www.fuel-finder.service.gov.uk/" \
-            -w "%{http_code}" \
-            "https://www.fuel-finder.service.gov.uk/internal/v1.0.2/csv/get-latest-fuel-prices-csv" \
-            -o fuel.csv)
-          echo "HTTP status: $HTTP_CODE"
-          cat headers.txt
-          if [ "$HTTP_CODE" -ne 200 ]; then
-            echo "Body preview:"
-            head -n 20 fuel.csv
-            exit 1
-          fi
+          curl -fsSL "https://raw.githubusercontent.com/matthewgall/fuelfinder-archive/main/data.csv" -o fuel.csv
 
       - name: Commit if changed
         run: |
