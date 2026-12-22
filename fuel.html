@@ -343,6 +343,7 @@
     let cachedStations = [];
     let cachedCsvStations = null;
     let ukExtremes = {};
+    let apiFailed = false;
     const stationMarkers = {};
 
     const map = L.map("map", { zoomControl: true }).setView([currentArea.lat, currentArea.lon], 12);
@@ -578,41 +579,52 @@
       const listEl = document.getElementById("station-list");
       const noteEl = document.getElementById("data-source-note");
       document.getElementById("board-title").textContent = `${currentArea.name} — ${currentGradeLabel}`;
+
+      // If we already have the CSV loaded in memory after an API failure, render instantly
+      if (apiFailed && cachedCsvStations) {
+        cachedStations = cachedCsvStations;
+        renderStations(fitMap);
+        return;
+      }
+
       document.getElementById("board-count").textContent = "Fetching...";
       listEl.innerHTML = `<div class="empty-state">Fetching live forecourts within ${currentRadius} mi...</div>`;
 
-      // 1. Try live API first (with 6s timeout)
-      try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 6000);
-        const res = await fetch(`${FUEL_PROXY_URL}?lat=${currentArea.lat}&lon=${currentArea.lon}&radius=${currentRadius}`, {
-          signal: controller.signal
-        });
-        clearTimeout(timer);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        if (data.error) throw new Error(data.error);
+      // 1. Try live API first (with 3s timeout)
+      if (!apiFailed) {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 3000);
+          const res = await fetch(`${FUEL_PROXY_URL}?lat=${currentArea.lat}&lon=${currentArea.lon}&radius=${currentRadius}`, {
+            signal: controller.signal
+          });
+          clearTimeout(timer);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          if (data.error) throw new Error(data.error);
 
-        cachedStations = Array.isArray(data) ? data : (data.stations || []);
-        ukExtremes = data.ukExtremes || computeUkExtremes(cachedStations);
-        noteEl.textContent = "Source: Live UK Fuel Finder API · Tap a preset, use GPS, or click anywhere on the map";
-        renderUkExtremes();
-        renderStations(fitMap);
-        return;
-      } catch (apiErr) {
-        console.warn("Fuel API unavailable, falling back to fuel.csv:", apiErr);
+          cachedStations = Array.isArray(data) ? data : (data.stations || []);
+          ukExtremes = data.ukExtremes || computeUkExtremes(cachedStations);
+          noteEl.textContent = "Source: Live UK Fuel Finder API · Tap a preset, use GPS, or click anywhere on the map";
+          renderUkExtremes();
+          renderStations(fitMap);
+          return;
+        } catch (apiErr) {
+          console.warn("Fuel API unavailable, falling back to fuel.csv:", apiErr);
+          apiFailed = true;
+        }
       }
 
-      // 2. Fallback to static fuel.csv
+      // 2. Fallback to static fuel.csv (loaded once and cached)
       try {
         if (!cachedCsvStations) {
           const csvRes = await fetch(FUEL_CSV_URL);
           if (!csvRes.ok) throw new Error(`CSV HTTP ${csvRes.status}`);
           const csvText = await csvRes.text();
           cachedCsvStations = parseFuelCsv(csvText);
+          ukExtremes = computeUkExtremes(cachedCsvStations);
         }
         cachedStations = cachedCsvStations;
-        ukExtremes = computeUkExtremes(cachedStations);
         noteEl.textContent = "Source: CSV Backup (API unavailable) · Tap a preset, use GPS, or click anywhere on the map";
         renderUkExtremes();
         renderStations(fitMap);
