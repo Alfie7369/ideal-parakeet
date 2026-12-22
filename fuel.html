@@ -615,10 +615,10 @@
         }
       }
 
-      // 2. Fallback to static fuel.csv (loaded once and cached)
+      // 2. Fallback to static fuel.csv (loaded once and cached, with cache-buster)
       try {
         if (!cachedCsvStations) {
-          const csvRes = await fetch(FUEL_CSV_URL);
+          const csvRes = await fetch(`${FUEL_CSV_URL}?t=${Date.now()}`);
           if (!csvRes.ok) throw new Error(`CSV HTTP ${csvRes.status}`);
           const csvText = await csvRes.text();
           cachedCsvStations = parseFuelCsv(csvText);
