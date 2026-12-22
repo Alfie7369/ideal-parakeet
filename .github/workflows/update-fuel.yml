@@ -18,9 +18,63 @@ jobs:
         run: |
           curl -fsSL "https://raw.githubusercontent.com/matthewgall/fuelfinder-archive/main/data.csv" -o fuel.csv
 
+      - name: Log Morrisons Hinckley price history
+        run: |
+          python3 - <<'EOF'
+          import csv, os
+          from datetime import datetime, timezone
+
+          history_file = "morrisons-hinckley-history.csv"
+          target_postcode = "LE10 1YA"
+
+          # Find Morrisons Hinckley in the latest fuel.csv
+          row_match = None
+          with open("fuel.csv", newline="", encoding="utf-8") as f:
+              for row in csv.DictReader(f):
+                  pc = (row.get("forecourts.location.postcode") or "").strip().upper()
+                  name = (row.get("forecourts.trading_name") or "").upper()
+                  if pc == target_postcode and "MORRISONS" in name:
+                      row_match = row
+                      break
+
+          if not row_match:
+              print("Morrisons Hinckley not found in fuel.csv")
+              raise SystemExit(0)
+
+          new_entry = {
+              "timestamp_utc": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M"),
+              "E10": row_match.get("forecourts.fuel_price.E10", ""),
+              "E5": row_match.get("forecourts.fuel_price.E5", ""),
+              "B7S": row_match.get("forecourts.fuel_price.B7S", ""),
+              "B7P": row_match.get("forecourts.fuel_price.B7P", ""),
+          }
+
+          file_exists = os.path.exists(history_file)
+          last_entry = None
+          if file_exists:
+              with open(history_file, newline="", encoding="utf-8") as f:
+                  rows = list(csv.DictReader(f))
+                  if rows:
+                      last_entry = rows[-1]
+
+          # Only append if prices changed since the last logged entry
+          same_prices = last_entry and all(
+              last_entry.get(k, "") == new_entry[k] for k in ["E10", "E5", "B7S", "B7P"]
+          )
+          if same_prices:
+              print("No price change for Morrisons Hinckley; skipping append.")
+          else:
+              with open(history_file, "a", newline="", encoding="utf-8") as f:
+                  writer = csv.DictWriter(f, fieldnames=["timestamp_utc", "E10", "E5", "B7S", "B7P"])
+                  if not file_exists:
+                      writer.writeheader()
+                  writer.writerow(new_entry)
+              print("Appended:", new_entry)
+          EOF
+
       - name: Commit if changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add fuel.csv
-          git diff --staged --quiet || (git commit -m "chore: update fuel.csv" && git push)
+          git add fuel.csv morrisons-hinckley-history.csv
+          git diff --staged --quiet || (git commit -m "chore: update fuel.csv and history" && git push)
