@@ -209,6 +209,29 @@
       color: var(--text-muted);
       font-size: 0.92rem;
     }
+
+    .history-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.1rem 1.25rem;
+      margin-top: 1.25rem;
+    }
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.85rem;
+    }
+    .history-header h2 { margin: 0; font-size: 1.1rem; }
+    .history-sub { font-size: 0.8rem; color: var(--text-muted); }
+    .chart-wrap {
+      position: relative;
+      height: 260px;
+      width: 100%;
+    }
   </style>
 </head>
 <body>
@@ -293,12 +316,24 @@
         <div class="stat-sub" id="uk-expensive-sub">--</div>
       </div>
     </div>
+
+    <div class="history-card">
+      <div class="history-header">
+        <h2>Morrisons Hinckley — Price History (LE10 1YA)</h2>
+        <span class="history-sub" id="history-status">Loading history...</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="morrisonsChart"></canvas>
+      </div>
+    </div>
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <script>
     const FUEL_PROXY_URL = "https://fuel-proxy.alfie-hawkes2006.workers.dev";
     const FUEL_CSV_URL = "fuel.csv";
+    const HISTORY_CSV_URL = "morrisons-hinckley-history.csv";
 
     let currentArea = { name: "Beeston", lat: 52.9278, lon: -1.2145 };
     let currentGrade = "E10";
@@ -698,7 +733,84 @@
       }).join("");
     }
 
+    // --- Morrisons Hinckley price history chart ---
+    async function loadMorrisonsHistory() {
+      const statusEl = document.getElementById("history-status");
+      try {
+        const res = await fetch(`${HISTORY_CSV_URL}?t=${Date.now()}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const text = await res.text();
+        const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+        if (lines.length < 2) {
+          statusEl.textContent = "No history entries logged yet";
+          return;
+        }
+
+        const headers = splitCsvLine(lines[0]);
+        const iTs = headers.indexOf("timestamp_utc");
+        const iE10 = headers.indexOf("E10");
+        const iE5 = headers.indexOf("E5");
+        const iB7S = headers.indexOf("B7S");
+        const iB7P = headers.indexOf("B7P");
+
+        const labels = [];
+        const e10 = [], e5 = [], b7s = [], b7p = [];
+        for (let r = 1; r < lines.length; r++) {
+          const cols = splitCsvLine(lines[r]);
+          labels.push(cols[iTs] || "");
+          e10.push(parsePrice(cols[iE10]));
+          e5.push(parsePrice(cols[iE5]));
+          b7s.push(parsePrice(cols[iB7S]));
+          b7p.push(parsePrice(cols[iB7P]));
+        }
+
+        const datasets = [
+          { label: "E10 Petrol", data: e10, borderColor: "#10b981", backgroundColor: "#10b981", tension: 0.25, spanGaps: true, pointRadius: 4 },
+          { label: "E5 Super", data: e5, borderColor: "#38bdf8", backgroundColor: "#38bdf8", tension: 0.25, spanGaps: true, pointRadius: 4 },
+          { label: "B7S Diesel", data: b7s, borderColor: "#f59e0b", backgroundColor: "#f59e0b", tension: 0.25, spanGaps: true, pointRadius: 4 }
+        ];
+        if (b7p.some(v => v !== null)) {
+          datasets.push({ label: "B7P Premium", data: b7p, borderColor: "#ef4444", backgroundColor: "#ef4444", tension: 0.25, spanGaps: true, pointRadius: 4 });
+        }
+
+        statusEl.textContent = labels.length === 1
+          ? `1 entry logged (last: ${labels[0]} UTC) — line builds as prices change`
+          : `${labels.length} price changes logged · last: ${labels[labels.length - 1]} UTC`;
+
+        new Chart(document.getElementById("morrisonsChart"), {
+          type: "line",
+          data: { labels, datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: "index", intersect: false },
+            plugins: {
+              legend: { labels: { color: "#f8fafc" } },
+              tooltip: {
+                callbacks: {
+                  label: ctx => ctx.parsed.y !== null ? `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}p` : null
+                }
+              }
+            },
+            scales: {
+              x: {
+                ticks: { color: "#94a3b8", maxRotation: 30 },
+                grid: { color: "rgba(51, 65, 85, 0.5)" }
+              },
+              y: {
+                ticks: { color: "#94a3b8", callback: v => `${v}p` },
+                grid: { color: "rgba(51, 65, 85, 0.5)" }
+              }
+            }
+          }
+        });
+      } catch (err) {
+        statusEl.textContent = `Could not load history (${err.message})`;
+      }
+    }
+
     loadFuel(true);
+    loadMorrisonsHistory();
   </script>
 </body>
 </html>
