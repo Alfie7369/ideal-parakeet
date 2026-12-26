@@ -1,2 +1,2 @@
-
+timestamp,server name,server id,idle latency,jitter,packet loss,download,upload,download bytes,upload bytes,share url,download server count,download latency,download jitter,download latency low,download latency high,upload latency,upload jitter,upload latency low,upload latency high,idle latency low,idle latency high
 2026-12-26T00:00:01Z,"FibreNest - Manchester","67541","6.9607","0.2045","0","13039888","12956458","59725400","96962746","https://www.speedtest.net/result/c/af676144-f310-4c43-8375-37c47c921863","1","60.0318","17.2145","28.851","112.137","33.205","5.1595","26.328","43.684","6.737","7.112"
