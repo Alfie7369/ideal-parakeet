@@ -237,7 +237,7 @@
     <div class="section-divider">
       <div class="section-header">
         <h2>Raspberry Pi <span>History</span></h2>
-        <p>Automated speedtest logs every 2 hours · Source: <code>speedtest-history.csv</code></p>
+        <p>Automated speedtest logs every 2 hours · Source: <code>speedtest.csv</code></p>
       </div>
 
       <div class="results-grid" style="margin-bottom: 1.25rem;">
@@ -291,7 +291,7 @@
               </tr>
             </thead>
             <tbody id="runs-body">
-              <tr><td colspan="6" class="empty-state">Loading speedtest-history.csv...</td></tr>
+              <tr><td colspan="6" class="empty-state">Loading speedtest.csv...</td></tr>
             </tbody>
           </table>
         </div>
@@ -379,7 +379,7 @@
     }
 
     // --- 2. Automated Raspberry Pi History ---
-    const SPEED_CSV_URL = "speedtest-history.csv";
+    const SPEED_CSV_URL = "speedtest.csv";
 
     function splitCsvLine(line) {
       const out = [];
@@ -416,29 +416,42 @@
         }
 
         const headers = splitCsvLine(lines[0]).map(h => h.toLowerCase());
-        const iTs = headers.indexOf("timestamp_utc");
-        const iDown = headers.indexOf("download_mbps");
-        const iUp = headers.indexOf("upload_mbps");
-        const iPing = headers.indexOf("ping_ms");
-        const iJitter = headers.indexOf("jitter_ms");
-        const iServer = headers.indexOf("server");
+        const iTs = headers.indexOf("timestamp");
+        const iServer = headers.indexOf("server name");
+        const iPing = headers.indexOf("idle latency");
+        const iJitter = headers.indexOf("jitter");
+        const iDown = headers.indexOf("download");
+        const iUp = headers.indexOf("upload");
 
         const rows = [];
         for (let r = 1; r < lines.length; r++) {
           const c = splitCsvLine(lines[r]);
-          const down = parseFloat(c[iDown]);
-          const up = parseFloat(c[iUp]);
-          const ping = parseFloat(c[iPing]);
-          const jitter = parseFloat(c[iJitter]);
-          if (!Number.isFinite(down) && !Number.isFinite(up)) continue;
+          // Fallback to fixed positions if the header row hasn't been fixed yet
+          const ts = (iTs !== -1 ? c[iTs] : c[0]) || "";
+          const server = (iServer !== -1 ? c[iServer] : c[1]) || "Auto";
+          const ping = parseFloat(iPing !== -1 ? c[iPing] : c[3]);
+          const jitter = parseFloat(iJitter !== -1 ? c[iJitter] : c[4]);
+          const downBps = parseFloat(iDown !== -1 ? c[iDown] : c[6]);
+          const upBps = parseFloat(iUp !== -1 ? c[iUp] : c[7]);
+
+          const down = Number.isFinite(downBps) ? (downBps * 8) / 1_000_000 : null;
+          const up = Number.isFinite(upBps) ? (upBps * 8) / 1_000_000 : null;
+          if (down === null && up === null) continue;
+
           rows.push({
-            ts: c[iTs] || "",
-            down: Number.isFinite(down) ? down : null,
-            up: Number.isFinite(up) ? up : null,
+            ts,
+            down,
+            up,
             ping: Number.isFinite(ping) ? ping : null,
             jitter: Number.isFinite(jitter) ? jitter : null,
-            server: (iServer !== -1 && c[iServer]) || "Auto"
+            server
           });
+        }
+
+        if (rows.length === 0) {
+          bodyEl.innerHTML = `<tr><td colspan="6" class="empty-state">No valid speedtest rows found.</td></tr>`;
+          chartSub.textContent = "Waiting for valid data";
+          return;
         }
 
         const latest = rows[rows.length - 1];
@@ -499,7 +512,7 @@
           }
         });
       } catch (err) {
-        bodyEl.innerHTML = `<tr><td colspan="6" class="empty-state" style="color: var(--danger);">Could not load speedtest-history.csv (${err.message}). Run the Raspberry Pi script to create it.</td></tr>`;
+        bodyEl.innerHTML = `<tr><td colspan="6" class="empty-state" style="color: var(--danger);">Could not load speedtest.csv (${err.message}). Run the Raspberry Pi script to create it.</td></tr>`;
         chartSub.textContent = "CSV not found yet";
       }
     }
