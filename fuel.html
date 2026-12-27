@@ -344,6 +344,7 @@
     let cachedCsvStations = null;
     let ukExtremes = {};
     let apiFailed = false;
+    let morrisonsChartInstance = null;
     const stationMarkers = {};
 
     const map = L.map("map", { zoomControl: true }).setView([currentArea.lat, currentArea.lon], 12);
@@ -580,7 +581,6 @@
       const noteEl = document.getElementById("data-source-note");
       document.getElementById("board-title").textContent = `${currentArea.name} — ${currentGradeLabel}`;
 
-      // If we already have the CSV loaded in memory after an API failure, render instantly
       if (apiFailed && cachedCsvStations) {
         cachedStations = cachedCsvStations;
         renderStations(fitMap);
@@ -590,7 +590,6 @@
       document.getElementById("board-count").textContent = "Fetching...";
       listEl.innerHTML = `<div class="empty-state">Fetching live forecourts within ${currentRadius} mi...</div>`;
 
-      // 1. Try live API first (with 3s timeout)
       if (!apiFailed) {
         try {
           const controller = new AbortController();
@@ -615,7 +614,6 @@
         }
       }
 
-      // 2. Fallback to static fuel.csv (loaded once and cached, with cache-buster)
       try {
         if (!cachedCsvStations) {
           const csvRes = await fetch(`${FUEL_CSV_URL}?t=${Date.now()}`);
@@ -758,18 +756,21 @@
           return;
         }
 
-        const headers = splitCsvLine(lines[0]);
-        const iTs = headers.indexOf("timestamp_utc");
-        const iE10 = headers.indexOf("E10");
-        const iE5 = headers.indexOf("E5");
-        const iB7S = headers.indexOf("B7S");
-        const iB7P = headers.indexOf("B7P");
+        const headers = splitCsvLine(lines[0]).map(h => h.toLowerCase());
+        const iTs = headers.indexOf("timestamp") !== -1
+          ? headers.indexOf("timestamp")
+          : headers.indexOf("timestamp_utc");
+        const iE10 = headers.indexOf("e10");
+        const iE5 = headers.indexOf("e5");
+        const iB7S = headers.indexOf("b7s");
+        const iB7P = headers.indexOf("b7p");
 
         const labels = [];
         const e10 = [], e5 = [], b7s = [], b7p = [];
         for (let r = 1; r < lines.length; r++) {
           const cols = splitCsvLine(lines[r]);
-          labels.push(cols[iTs] || "");
+          const rawTs = (cols[iTs] || "").trim().replace("T", " ").replace("Z", "");
+          labels.push(rawTs.slice(0, 16));
           e10.push(parsePrice(cols[iE10]));
           e5.push(parsePrice(cols[iE5]));
           b7s.push(parsePrice(cols[iB7S]));
@@ -789,7 +790,9 @@
           ? `1 entry logged (last: ${labels[0]} UTC) — line builds as prices change`
           : `${labels.length} price changes logged · last: ${labels[labels.length - 1]} UTC`;
 
-        new Chart(document.getElementById("morrisonsChart"), {
+        if (morrisonsChartInstance) morrisonsChartInstance.destroy();
+
+        morrisonsChartInstance = new Chart(document.getElementById("morrisonsChart"), {
           type: "line",
           data: { labels, datasets },
           options: {
@@ -810,6 +813,7 @@
                 grid: { color: "rgba(51, 65, 85, 0.5)" }
               },
               y: {
+                beginAtZero: false,
                 ticks: { color: "#94a3b8", callback: v => `${v}p` },
                 grid: { color: "rgba(51, 65, 85, 0.5)" }
               }
